@@ -1,3 +1,4 @@
+import "./env";
 import { db } from "@/lib/db";
 import { runCleanup } from "@/lib/cleanup";
 
