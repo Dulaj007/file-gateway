@@ -26,13 +26,19 @@ export async function POST(request: Request) {
   const allowedOrigin = matchOrigin(request, [settings.article1Domain, settings.article2Domain]);
 
   if (!(await checkRateLimit(rateLimiter, getClientIp(request)))) {
-    return withCors(NextResponse.json({ error: "Too many requests." }, { status: 429 }), allowedOrigin);
+    return withCors(
+      NextResponse.json({ error: "Too many requests." }, { status: 429 }),
+      allowedOrigin
+    );
   }
 
   const json = await request.json().catch(() => null);
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return withCors(NextResponse.json({ error: "Invalid request." }, { status: 400 }), allowedOrigin);
+    return withCors(
+      NextResponse.json({ error: "Invalid request." }, { status: 400 }),
+      allowedOrigin
+    );
   }
 
   const result = await advanceSession(inferProtocol(request), parsed.data.token);

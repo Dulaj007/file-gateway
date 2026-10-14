@@ -12,10 +12,7 @@ function InvalidLink() {
   );
 }
 
-export default async function FinalPage({
-  params,
-  searchParams,
-}: PageProps<"/dl/[finalSlug]">) {
+export default async function FinalPage({ params, searchParams }: PageProps<"/dl/[finalSlug]">) {
   const { finalSlug } = await params;
   const { g: token } = await searchParams;
 

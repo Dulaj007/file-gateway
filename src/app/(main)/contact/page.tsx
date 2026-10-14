@@ -10,8 +10,8 @@ export default async function ContactPage() {
   return (
     <ProsePage title="Contact">
       <p>
-        For DMCA notices, privacy questions, or anything else related to {settings.siteName},
-        reach out at:
+        For DMCA notices, privacy questions, or anything else related to {settings.siteName}, reach
+        out at:
       </p>
       <p>
         <strong>contact@{settings.mainDomain || "example.com"}</strong>

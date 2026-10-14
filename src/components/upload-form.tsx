@@ -169,10 +169,7 @@ export function UploadForm() {
       {state === "uploading" && (
         <div className="w-full space-y-2">
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
-            <div
-              className="h-full bg-accent transition-all"
-              style={{ width: `${progress}%` }}
-            />
+            <div className="h-full bg-accent transition-all" style={{ width: `${progress}%` }} />
           </div>
           <div className="flex items-center justify-between text-xs text-muted">
             <span>Uploading… {progress}%</span>

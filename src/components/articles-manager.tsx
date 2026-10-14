@@ -250,10 +250,18 @@ function ArticleForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-xl border border-border p-4">
+    <form
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-4 rounded-xl border border-border p-4"
+    >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Title">
-          <input className={input} required value={title} onChange={(e) => handleTitleChange(e.target.value)} />
+          <input
+            className={input}
+            required
+            value={title}
+            onChange={(e) => handleTitleChange(e.target.value)}
+          />
         </Field>
         <Field label="Slug">
           <input

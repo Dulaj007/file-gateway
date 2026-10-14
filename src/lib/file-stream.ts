@@ -67,16 +67,22 @@ export async function streamFileResponse(
     headers.set("Content-Range", `bytes ${range.start}-${range.end}/${fileSize}`);
     headers.set("Content-Length", String(range.end - range.start + 1));
     const nodeStream = createReadStream(filePath, { start: range.start, end: range.end });
-    return new NextResponse(Readable.toWeb(throttled(nodeStream, bandwidthLimitKBps)) as ReadableStream, {
-      status: 206,
-      headers,
-    });
+    return new NextResponse(
+      Readable.toWeb(throttled(nodeStream, bandwidthLimitKBps)) as ReadableStream,
+      {
+        status: 206,
+        headers,
+      }
+    );
   }
 
   headers.set("Content-Length", String(fileSize));
   const nodeStream = createReadStream(filePath);
-  return new NextResponse(Readable.toWeb(throttled(nodeStream, bandwidthLimitKBps)) as ReadableStream, {
-    status: 200,
-    headers,
-  });
+  return new NextResponse(
+    Readable.toWeb(throttled(nodeStream, bandwidthLimitKBps)) as ReadableStream,
+    {
+      status: 200,
+      headers,
+    }
+  );
 }

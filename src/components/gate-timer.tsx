@@ -70,7 +70,11 @@ export function GateTimer({
         onClick={handleClick}
         className="w-full rounded-xl bg-accent px-6 py-3 font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
       >
-        {pending ? <Loader2 className="mx-auto animate-spin" size={20} aria-label="Loading" /> : label}
+        {pending ? (
+          <Loader2 className="mx-auto animate-spin" size={20} aria-label="Loading" />
+        ) : (
+          label
+        )}
       </button>
 
       {error && (

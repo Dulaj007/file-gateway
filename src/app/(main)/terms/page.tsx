@@ -10,19 +10,18 @@ export default async function TermsPage() {
   return (
     <ProsePage title="Terms of Service">
       <p>
-        By uploading to or downloading from {settings.siteName}, you agree to the following
-        terms.
+        By uploading to or downloading from {settings.siteName}, you agree to the following terms.
       </p>
       <h2>Acceptable use</h2>
       <p>
         Don&apos;t upload content you don&apos;t have the right to share, or content that is
-        illegal, abusive, or infringes on someone else&apos;s rights. Uploads that violate this
-        may be removed without notice.
+        illegal, abusive, or infringes on someone else&apos;s rights. Uploads that violate this may
+        be removed without notice.
       </p>
       <h2>No guarantees</h2>
       <p>
-        Files are hosted on a best-effort basis. Availability, download speed, and retention
-        beyond the stated expiry are not guaranteed.
+        Files are hosted on a best-effort basis. Availability, download speed, and retention beyond
+        the stated expiry are not guaranteed.
       </p>
       <h2>Limits</h2>
       <p>

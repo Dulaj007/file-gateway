@@ -89,7 +89,9 @@ export function DomainsForm({ secret }: { secret: string }) {
       headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken },
       body: JSON.stringify(form),
     });
-    const json: { error?: string; settings?: SerializedSettings } = await res.json().catch(() => ({}));
+    const json: { error?: string; settings?: SerializedSettings } = await res
+      .json()
+      .catch(() => ({}));
     setPending(false);
     if (!res.ok || !json.settings) {
       setError(json.error || "Couldn't save. Please try again.");
@@ -166,7 +168,9 @@ export function DomainsForm({ secret }: { secret: string }) {
           <p className="-mt-2 flex items-start gap-2 text-sm text-amber-500 sm:col-span-2">
             <TriangleAlert size={16} className="mt-0.5 shrink-0" />
             This is your login URL. Saving will move the dashboard to
-            <code className="mx-1 rounded bg-bg px-1.5 py-0.5 text-xs">/{form.adminSecretPath}/dashboard</code>
+            <code className="mx-1 rounded bg-bg px-1.5 py-0.5 text-xs">
+              /{form.adminSecretPath}/dashboard
+            </code>
             and you&rsquo;ll be redirected there automatically.
           </p>
         )}

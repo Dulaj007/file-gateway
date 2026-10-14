@@ -38,10 +38,7 @@ export async function POST(request: Request, context: RouteContext<"/[secret]/ap
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(loginRateLimiter, ip))) {
-    return NextResponse.json(
-      { error: "Too many attempts. Try again later." },
-      { status: 429 }
-    );
+    return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
   }
 
   const json = await request.json().catch(() => null);

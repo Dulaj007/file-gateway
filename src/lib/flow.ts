@@ -68,8 +68,7 @@ async function issueNextHop(
 }
 
 export type PeekResult =
-  | { ok: true; session: DownloadSession; payload: StepTokenPayload }
-  | { ok: false };
+  { ok: true; session: DownloadSession; payload: StepTokenPayload } | { ok: false };
 
 // Read-only validation: does this token currently, exactly match the live
 // session state? Used to decide what a hop/final page should render, without
