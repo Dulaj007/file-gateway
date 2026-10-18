@@ -65,15 +65,20 @@ model FileItem {
   @@index([uploaderIp, createdAt])
 }
 
+// One visitor on the way to one file. The stops are fixed when the visit begins
+// ("article1,article2,final"), so changing the settings never strands anyone.
 model DownloadSession {
-  id          String   @id @default(cuid())
-  fileId      String
-  currentStep Int      @default(1) // 1..(2 + articleHops)
-  nonce       String // rotated every advance (replay defense)
-  visitorIp   String?
-  completed   Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  expiresAt   DateTime // short TTL, e.g. now + 20 min
+  id            String   @id @default(cuid())
+  fileId        String
+  stops         String   @default("article1,article2,final")
+  currentStep   Int      @default(2) // 1 is the start page, stops[0] is step 2
+  nonce         String // rotated every advance (replay defense)
+  stepStartedAt DateTime @default(now()) // the timer of a step counts from here
+  visitorIp     String?
+  completed     Boolean  @default(false) // the file has been requested
+  downloadIp    String? // the only address that may resume the download
+  createdAt     DateTime @default(now())
+  expiresAt     DateTime
 
   @@index([expiresAt])
 }
