@@ -1,88 +1,89 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
-import { Readable, Transform } from "node:stream";
+import { pipeline, Readable, Transform } from "node:stream";
 import { NextResponse } from "next/server";
 import { parseRange } from "@/lib/range";
 import { getStoredFilePath } from "@/lib/storage";
-import { createThrottle } from "@/lib/throttle";
+import { openTransfer } from "@/lib/transfers";
 import type { FileItem } from "@/generated/prisma/client";
 
-function contentDisposition(originalName: string): string {
-  // RFC 5987/6266: an ASCII-safe fallback plus the proper UTF-8 encoded
-  // filename*, since originalName is an uploader-controlled string that may
-  // contain characters unsafe or invalid in a raw header value.
-  const fallback = originalName.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "'");
-  const encoded = encodeURIComponent(originalName);
+// The name is chosen by the uploader and may contain anything: an ASCII version
+// for old clients, and the real one encoded as RFC 5987 asks.
+export function contentDisposition(originalName: string): string {
+  const fallback = originalName.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "'");
+  const encoded = encodeURIComponent(originalName).replace(/['()*]/g, (c) => {
+    return `%${c.charCodeAt(0).toString(16).toUpperCase()}`;
+  });
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
-// Paces bytes through at bandwidthLimitKBps by delaying each chunk's flush
-// — inserted between the disk read stream and the response so the cap
-// applies to what actually reaches the client, not just the read speed.
-function throttled(nodeStream: Readable, bandwidthLimitKBps: number): Readable {
-  if (bandwidthLimitKBps <= 0) return nodeStream;
-  const wait = createThrottle(bandwidthLimitKBps * 1024);
-  const pace = new Transform({
-    async transform(chunk, _encoding, callback) {
-      await wait(chunk.length);
-      callback(null, chunk);
-    },
-  });
-  return nodeStream.pipe(pace);
-}
+type Options = {
+  /** Transfers with the same key share the speed limit. */
+  transferKey: string;
+  limitKBps: number;
+};
 
-// Streams `file` from disk with Range support. Shared by the public gateway
-// download (GET /api/file/[id], gated behind a one-time token) and the
-// admin quick-download (gated behind an admin session instead) — everything
-// here runs only after the caller has already decided the request is
-// authorized; this function doesn't know or care which check that was.
+// Streams a file from disk. The caller has already decided that the request is
+// allowed; whether by a download token or by an admin session does not matter here.
 export async function streamFileResponse(
   request: Request,
   file: FileItem,
-  bandwidthLimitKBps = 0
+  { transferKey, limitKBps }: Options
 ): Promise<NextResponse> {
   const filePath = getStoredFilePath(file.storedName);
   const stats = await stat(filePath).catch(() => null);
-  if (!stats) {
-    return NextResponse.json({ error: "File not found." }, { status: 404 });
-  }
+  if (!stats) return NextResponse.json({ error: "File not found." }, { status: 404 });
 
-  const fileSize = stats.size;
-  const rangeHeader = request.headers.get("range");
-  const range = rangeHeader ? parseRange(rangeHeader, fileSize) : null;
-
+  const size = stats.size;
+  // Browsers only resume a download if they can tell that the file is the same.
+  const etag = `"${file.sha256 ?? file.id}"`;
   const headers = new Headers({
     "Content-Type": file.mimeType,
     "Content-Disposition": contentDisposition(file.originalName),
     "Accept-Ranges": "bytes",
+    "Cache-Control": "private, no-store",
+    ETag: etag,
+    "Last-Modified": stats.mtime.toUTCString(),
     "X-Content-Type-Options": "nosniff",
   });
 
-  if (rangeHeader && !range) {
-    headers.set("Content-Range", `bytes */${fileSize}`);
+  // A header that is not one plain range is ignored, as the standard asks. So is
+  // a range for another version of the file (If-Range).
+  const rangeHeader = request.headers.get("range")?.trim() ?? "";
+  const ifRange = request.headers.get("if-range");
+  const wantsRange =
+    /^bytes=(\d+-\d*|-\d+)$/.test(rangeHeader) &&
+    (!ifRange || ifRange === etag || ifRange === headers.get("Last-Modified"));
+  const range = wantsRange ? parseRange(rangeHeader, size) : null;
+
+  if (wantsRange && !range) {
+    headers.set("Content-Range", `bytes */${size}`);
     return new NextResponse(null, { status: 416, headers });
   }
 
-  if (range) {
-    headers.set("Content-Range", `bytes ${range.start}-${range.end}/${fileSize}`);
-    headers.set("Content-Length", String(range.end - range.start + 1));
-    const nodeStream = createReadStream(filePath, { start: range.start, end: range.end });
-    return new NextResponse(
-      Readable.toWeb(throttled(nodeStream, bandwidthLimitKBps)) as ReadableStream,
-      {
-        status: 206,
-        headers,
-      }
+  const start = range?.start ?? 0;
+  const end = range?.end ?? size - 1;
+  headers.set("Content-Length", String(end - start + 1));
+  if (range) headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+  const status = range ? 206 : 200;
+
+  if (request.method === "HEAD") return new NextResponse(null, { status, headers });
+
+  const transfer = openTransfer(transferKey, limitKBps);
+  if (!transfer) {
+    return NextResponse.json(
+      { error: "Too many connections for this download." },
+      { status: 429, headers: { "Retry-After": "5" } }
     );
   }
 
-  headers.set("Content-Length", String(fileSize));
-  const nodeStream = createReadStream(filePath);
-  return new NextResponse(
-    Readable.toWeb(throttled(nodeStream, bandwidthLimitKBps)) as ReadableStream,
-    {
-      status: 200,
-      headers,
-    }
-  );
+  const paced = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      transfer.wait(chunk.length).then(() => done(null, chunk), done);
+    },
+  });
+  // Unlike .pipe(), pipeline() also closes the file when the visitor goes away
+  // in the middle of a download.
+  pipeline(createReadStream(filePath, { start, end }), paced, () => transfer.close());
+  return new NextResponse(Readable.toWeb(paced) as ReadableStream, { status, headers });
 }

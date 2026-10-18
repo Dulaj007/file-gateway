@@ -22,5 +22,8 @@ export async function GET(
   }
 
   const settings = await getSettings();
-  return streamFileResponse(request, file, settings.bandwidthLimitKBps);
+  return streamFileResponse(request, file, {
+    transferKey: `admin:${file.id}`,
+    limitKBps: settings.bandwidthLimitKBps,
+  });
 }
