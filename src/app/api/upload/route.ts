@@ -15,7 +15,7 @@ import {
   UploadRejected,
   wouldExceedStorageCap,
 } from "@/lib/storage";
-import { buildDisplayLink } from "@/lib/url";
+import { buildDisplayLink, siteFromHeaders } from "@/lib/url";
 
 type SaveResult = Awaited<ReturnType<typeof saveUploadStream>>;
 
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
   });
   await logAudit("upload", originalName, ip);
 
-  const displayLink = buildDisplayLink(request, settings, publicSlug);
+  const displayLink = buildDisplayLink(siteFromHeaders(request.headers), settings, publicSlug);
 
   return NextResponse.json({ displayLink, expiresAt });
 }

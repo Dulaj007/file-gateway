@@ -3,44 +3,59 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
+export class FlowError extends Error {
+  constructor(
+    message: string,
+    readonly waitSeconds?: number,
+    readonly restartUrl?: string
+  ) {
+    super(message);
+  }
+}
+
 const RADIUS = 36;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function GateTimer({
   seconds,
+  totalSeconds,
   label,
+  staysOnPage,
   onContinue,
 }: {
+  /** What is left of the timer. */
   seconds: number;
+  totalSeconds: number;
   label: string;
+  /** A download starts without leaving the page, so the button must come back. */
+  staysOnPage: boolean;
   onContinue: () => Promise<void>;
 }) {
   const [remaining, setRemaining] = useState(seconds);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [started, setStarted] = useState(false);
+  const [error, setError] = useState<FlowError | null>(null);
+  const ready = remaining <= 0;
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setRemaining((r) => {
-        if (r <= 1) {
-          clearInterval(interval);
-          return 0;
-        }
-        return r - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const ready = remaining <= 0;
+    if (ready) return;
+    const timeout = setTimeout(() => setRemaining(remaining - 1), 1000);
+    return () => clearTimeout(timeout);
+  }, [remaining, ready]);
 
   async function handleClick() {
     setPending(true);
     setError(null);
     try {
       await onContinue();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      if (staysOnPage) {
+        setStarted(true);
+        setPending(false);
+      }
+    } catch (caught) {
+      const failure = caught instanceof FlowError ? caught : new FlowError("Please try again.");
+      if (failure.waitSeconds) setRemaining(failure.waitSeconds);
+      setError(failure);
       setPending(false);
     }
   }
@@ -58,7 +73,9 @@ export function GateTimer({
             strokeLinecap="round"
             className="fill-none stroke-accent transition-[stroke-dashoffset] duration-1000 ease-linear"
             strokeDasharray={CIRCUMFERENCE}
-            strokeDashoffset={CIRCUMFERENCE * (remaining / seconds)}
+            strokeDashoffset={
+              CIRCUMFERENCE * (totalSeconds > 0 ? Math.min(1, remaining / totalSeconds) : 0)
+            }
           />
         </svg>
         <span className="text-lg font-semibold text-fg">{ready ? "" : remaining}</span>
@@ -79,7 +96,17 @@ export function GateTimer({
 
       {error && (
         <p className="text-sm text-red-500" role="alert">
-          {error}
+          {error.message}{" "}
+          {error.restartUrl && (
+            <a href={error.restartUrl} className="font-medium underline">
+              Start again
+            </a>
+          )}
+        </p>
+      )}
+      {started && !error && (
+        <p className="text-sm text-muted" role="status">
+          Your download has started.
         </p>
       )}
     </div>
