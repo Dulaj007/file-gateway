@@ -1,5 +1,4 @@
-import { createWriteStream } from "node:fs";
-import { access, mkdir, rm, statfs } from "node:fs/promises";
+import { access, mkdir, open, rm, statfs } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import type { Readable } from "node:stream";
@@ -117,9 +116,12 @@ export async function saveUploadStream(
   const filePath = path.join(uploadDir, storedName);
 
   const hash = createHash("sha256");
-  const writeStream = createWriteStream(filePath);
   const wait = createThrottle(bandwidthLimitKBps * 1024);
   let totalBytes = 0;
+
+  // Opened before anything can go wrong. A file that is still being created while
+  // it is removed would come back empty, and nobody would ever delete it.
+  const target = await open(filePath, "wx");
 
   async function writeChunk(chunk: Buffer) {
     totalBytes += chunk.length;
@@ -127,9 +129,7 @@ export async function saveUploadStream(
       throw new UploadRejected(413, "This file is larger than allowed for its type.");
     }
     hash.update(chunk);
-    if (!writeStream.write(chunk)) {
-      await new Promise<void>((resolve) => writeStream.once("drain", () => resolve()));
-    }
+    await target.appendFile(chunk);
     await wait(chunk.length);
   }
 
@@ -144,11 +144,9 @@ export async function saveUploadStream(
         await writeChunk(value);
       }
     }
-    await new Promise<void>((resolve, reject) => {
-      writeStream.end((err?: Error | null) => (err ? reject(err) : resolve()));
-    });
+    await target.close();
   } catch (err) {
-    writeStream.destroy();
+    await target.close().catch(() => {});
     fileStream.destroy();
     await rm(filePath, { force: true });
     throw err;
