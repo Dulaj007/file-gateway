@@ -54,6 +54,7 @@ export function serializeSettings(settings: Setting) {
     timerFinalSeconds: settings.timerFinalSeconds,
     defaultExpiry: settings.defaultExpiry,
     articleHops: settings.articleHops,
+    logRetentionDays: settings.logRetentionDays,
     mainDomain: settings.mainDomain,
     article1Domain: settings.article1Domain,
     article2Domain: settings.article2Domain,
