@@ -1,13 +1,12 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getSignedIn } from "@/lib/auth";
 import { GatewayCard } from "@/components/gateway-card";
 import { LoginForm } from "@/components/login-form";
 
 export default async function LoginPage({ params }: PageProps<"/[secret]/login">) {
   const { secret } = await params;
-  const session = await getSession();
 
-  if (session.isAdmin) {
+  if (await getSignedIn()) {
     redirect(`/${secret}/dashboard`);
   }
 
