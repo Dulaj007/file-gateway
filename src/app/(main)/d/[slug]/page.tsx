@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { FlowAction } from "@/components/flow-action";
@@ -5,6 +6,8 @@ import { GatewayCard } from "@/components/gateway-card";
 import { openTicket } from "@/lib/flow";
 import { getSettings } from "@/lib/settings";
 import { siteFromHeaders } from "@/lib/url";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function StartPage({ params }: PageProps<"/d/[slug]">) {
   const { slug } = await params;

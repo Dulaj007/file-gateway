@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { FlowAction } from "@/components/flow-action";
 import { GatewayCard } from "@/components/gateway-card";
 import { peekSession, remainingSeconds } from "@/lib/flow";
 import { getSettings } from "@/lib/settings";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function FinalPage({ params, searchParams }: PageProps<"/dl/[finalSlug]">) {
   const { finalSlug } = await params;

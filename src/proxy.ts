@@ -72,6 +72,8 @@ export async function proxy(request: NextRequest) {
     return withCsp(NextResponse.rewrite(url, nextInit));
   }
 
+  if (pathname === "/robots.txt") return show(pathname);
+
   // An article site is a blog of its own: the list at "/", every post right
   // below it. Nothing else of this app exists there.
   if (role === "article1" || role === "article2") {
