@@ -1,15 +1,13 @@
+import { cache } from "react";
 import { db } from "@/lib/db";
 import type { Setting } from "@/generated/prisma/client";
 
-// Deliberately uncached: reads the single Setting row fresh every call.
-// better-sqlite3 is synchronous and this is a single-row primary-key lookup,
-// so the cost is negligible — and an in-memory cache here previously caused
-// real bugs, since Next/Turbopack bundles each route into its own module
-// graph in production, so a module-level cache variable is NOT a reliable
-// process-wide singleton: an admin edit invalidated in one route's copy of
-// this module could stay stale in another route's (e.g. proxy.ts's) copy.
-// The row is created from env on first call if it doesn't exist yet (fresh DB).
-export async function getSettings(): Promise<Setting> {
+// Read from the database for every request, and shared by everything that takes
+// part in rendering one page. It must not be kept any longer: Next.js gives every
+// route its own copy of this module, so a cache in memory would show old settings
+// in some places after a change in the dashboard.
+// The row is created from the environment when the app runs for the first time.
+export const getSettings = cache(async (): Promise<Setting> => {
   const existing = await db.setting.findUnique({ where: { id: 1 } });
   if (existing) return existing;
 
@@ -26,7 +24,7 @@ export async function getSettings(): Promise<Setting> {
     },
     update: {},
   });
-}
+});
 
 // Setting's byte-count fields are Prisma BigInt, which JSON.stringify can't
 // serialize on its own — see the identical note on serializeFile in
