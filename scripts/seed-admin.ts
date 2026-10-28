@@ -1,6 +1,6 @@
 import "./env";
-import argon2 from "argon2";
 import { db } from "@/lib/db";
+import { hashPassword, MIN_PASSWORD_LENGTH } from "@/lib/password";
 import { getSettings } from "@/lib/settings";
 
 // First-boot bootstrap: ensures the single Setting row exists (same
@@ -24,7 +24,13 @@ async function main() {
     return;
   }
 
-  const passwordHash = await argon2.hash(password);
+  if (password.length < MIN_PASSWORD_LENGTH || password === "change-me-strong") {
+    throw new Error(
+      `ADMIN_PASSWORD must be your own, with at least ${MIN_PASSWORD_LENGTH} characters.`
+    );
+  }
+
+  const passwordHash = await hashPassword(password);
   const admin = await db.adminUser.create({ data: { username, passwordHash } });
   console.log(`Created admin user "${admin.username}".`);
 }

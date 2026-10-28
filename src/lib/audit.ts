@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 
-export type AuditAction = "upload" | "download" | "admin_login" | "delete";
+export type AuditAction =
+  "upload" | "download" | "delete" | "admin_login" | "login_failed" | "password_changed";
 
 // Best-effort and fire-and-forget in spirit: a logging failure must never
 // break the real request it's describing, so this swallows its own errors
