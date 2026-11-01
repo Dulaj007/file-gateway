@@ -1,67 +1,96 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { ArrowDown } from "lucide-react";
 import { FlowAction } from "@/components/flow-action";
+import { FlowTicket } from "@/components/flow-ticket";
+import { cn } from "@/lib/cn";
 
-type CheckState = "checking" | "hidden" | "visible";
+type Gate = {
+  show: boolean;
+  timerSeconds: number;
+  totalSeconds: number;
+  step: number;
+  steps: number;
+  file: { code: string; name: string; sizeBytes: number; category: string };
+};
 
 function GateWidgetInner() {
   const token = useSearchParams().get("g");
-  const [state, setState] = useState<CheckState>(token ? "checking" : "hidden");
-  const [timer, setTimer] = useState({ seconds: 0, total: 0 });
+  const [gate, setGate] = useState<Gate | null>(null);
+  const ticket = useRef<HTMLDivElement>(null);
+  const [ticketVisible, setTicketVisible] = useState(false);
 
   useEffect(() => {
     if (!token) return;
-    let cancelled = false;
-
+    const abort = new AbortController();
     fetch("/api/gate/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
+      signal: abort.signal,
     })
-      .then((res) => res.json())
-      .then((json: { show?: boolean; timerSeconds?: number; totalSeconds?: number }) => {
-        if (cancelled) return;
-        if (json.show) {
-          setTimer({ seconds: json.timerSeconds ?? 0, total: json.totalSeconds ?? 0 });
-          setState("visible");
-        } else {
-          setState("hidden");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setState("hidden");
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      .then((response) => response.json())
+      .then((answer: Gate) => answer.show && setGate(answer))
+      .catch(() => {}); // the article is still worth reading
+    return () => abort.abort();
   }, [token]);
 
-  // No token, or the token didn't check out: render nothing at all. The
-  // page must look like a completely ordinary post with no trace of a gate.
-  if (state !== "visible" || !token) return null;
+  useEffect(() => {
+    if (!gate || !ticket.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => setTicketVisible(entries.at(-1)!.isIntersecting),
+      { threshold: 0.3 }
+    );
+    observer.observe(ticket.current);
+    return () => observer.disconnect();
+  }, [gate]);
 
+  // Readers who came for the article see nothing but the article.
+  if (!gate || !token) return null;
+
+  const { file, step, steps } = gate;
   return (
-    <div className="mt-10 rounded-2xl border border-border bg-card p-8 text-center">
-      <p className="mb-4 text-sm text-muted">Continue to your download</p>
-      <FlowAction
-        seconds={timer.seconds}
-        totalSeconds={timer.total}
-        label="Continue"
-        endpoint="/api/gate/continue"
-        body={{ token }}
-        redirectKey="nextUrl"
-      />
-    </div>
+    <>
+      <div ref={ticket} id="your-file" className="mt-14 scroll-mt-10 font-sans">
+        <FlowTicket
+          code={file.code}
+          fileName={file.name}
+          sizeBytes={file.sizeBytes}
+          category={file.category}
+          step={step}
+          steps={steps}
+          heading="h2"
+        >
+          <FlowAction
+            seconds={gate.timerSeconds}
+            totalSeconds={gate.totalSeconds}
+            label="Continue"
+            endpoint="/api/gate/continue"
+            body={{ token }}
+            redirectKey="nextUrl"
+          />
+        </FlowTicket>
+      </div>
+      <a
+        href="#your-file"
+        className={cn(
+          "btn btn-ink fixed inset-x-4 bottom-4 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] font-sans shadow-lg",
+          ticketVisible && "invisible opacity-0"
+        )}
+      >
+        <span className="truncate">Your file waits below this article</span>
+        <ArrowDown size={16} aria-hidden="true" className="shrink-0" />
+      </a>
+    </>
   );
 }
 
 export function GateWidget() {
-  // useSearchParams() requires a Suspense boundary in the App Router.
+  // useSearchParams() needs a Suspense boundary.
   return (
-    <Suspense fallback={null}>
+    <Suspense>
       <GateWidgetInner />
     </Suspense>
   );
