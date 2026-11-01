@@ -1,22 +1,27 @@
 import type { Metadata } from "next";
 import { ProsePage } from "@/components/prose-page";
+import { contactEmail } from "@/lib/contact";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Contact" };
 
 export default async function ContactPage() {
   const settings = await getSettings();
+  const email = contactEmail(settings);
 
   return (
     <ProsePage title="Contact">
       <p>
-        For DMCA notices, privacy questions, or anything else related to {settings.siteName}, reach
-        out at:
+        For questions about {settings.siteName}, about your data, or about a file that should not be
+        here, write to:
+      </p>
+      <p className="text-xl font-bold">
+        <a href={`mailto:${email}`}>{email}</a>
       </p>
       <p>
-        <strong>contact@{settings.mainDomain || "example.com"}</strong>
+        If it is about a file, add its link or the number of its ticket. Then it can be found right
+        away.
       </p>
-      <p>We aim to respond to valid requests within a few business days.</p>
     </ProsePage>
   );
 }
