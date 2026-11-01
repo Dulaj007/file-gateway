@@ -40,6 +40,7 @@ export function serializeSettings(settings: Setting) {
     faviconUrl: settings.faviconUrl,
     themeDefault: settings.themeDefault,
     accentColor: settings.accentColor,
+    contactEmail: settings.contactEmail,
     storageCapBytes: Number(settings.storageCapBytes),
     imageMaxBytes: Number(settings.imageMaxBytes),
     videoMaxBytes: Number(settings.videoMaxBytes),
@@ -58,6 +59,8 @@ export function serializeSettings(settings: Setting) {
     article2Domain: settings.article2Domain,
     middleDomain: settings.middleDomain,
     displayDomain: settings.displayDomain,
+    article1Name: settings.article1Name,
+    article2Name: settings.article2Name,
     adminSecretPath: settings.adminSecretPath,
   };
 }
