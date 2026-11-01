@@ -3,55 +3,297 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens (SDD §4.1). Every surface (public, article, admin) reads
- * colors from these variables only — never hardcode a color in a component.
- * `accentColor` here mirrors the Setting model default (#6366f1) until
- * Phase 7 wires the live admin-configured value.
+ * A cloakroom: cool, quiet surfaces, and tickets in one loud colour. That colour
+ * comes from the dashboard. layout.tsx works out what can be written on it
+ * (--accent-ink) and how it has to look as text (--accent-text-*).
  */
 :root {
-  --bg: #ffffff;
-  --fg: #0a0a0c;
-  --muted: #6b7280;
-  --card: #ffffff;
-  --border: #e5e7eb;
-  --accent: #6366f1;
-  --accent-foreground: #ffffff;
+  color-scheme: light;
+  --bg: #eceeea;
+  --card: #fbfcfa;
+  --well: #e0e4de;
+  --fg: #17201c;
+  --muted: #53605a;
+  --border: #cbd2cb;
+  --danger: #b3261e;
+  --good: #1d6b45;
+  --accent-text: var(--accent-text-light);
 }
 
 .dark {
-  --bg: #0a0a0b;
-  --fg: #f4f4f5;
-  --muted: #9ca3af;
-  --card: #131316;
-  --border: #26262b;
-  --accent: #6366f1;
-  --accent-foreground: #ffffff;
-}
-
-/* No-JS fallback only — next-themes sets the `.dark` class before first
-   paint client-side, so this media query never fights the toggle. */
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    --bg: #0a0a0b;
-    --fg: #f4f4f5;
-    --muted: #9ca3af;
-    --card: #131316;
-    --border: #26262b;
-    --accent: #6366f1;
-    --accent-foreground: #ffffff;
-  }
+  color-scheme: dark;
+  --bg: #0f1412;
+  --card: #18201c;
+  --well: #0a0e0c;
+  --fg: #e9eeea;
+  --muted: #98a69f;
+  --border: #2c3932;
+  --danger: #ff9086;
+  --good: #7bd3a3;
+  --accent-text: var(--accent-text-dark);
 }
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-well: var(--well);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
-  --color-card: var(--card);
   --color-border: var(--border);
+  --color-danger: var(--danger);
+  --color-good: var(--good);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-foreground: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-serif: var(--font-literata), Georgia, serif;
+  --radius-ticket: 7px;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--fg);
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+}
+
+/* One type family, from narrow figures to wide headlines. */
+@utility wide {
+  font-stretch: 118%;
+}
+@utility narrow {
+  font-stretch: 70%;
+}
+
+/*
+ * A ticket is made of parts. Where two parts meet, a quarter circle is cut out of
+ * the touching corners, which together form the notches of the tear line. That
+ * works for any size, and the line can switch from side to bottom on a phone.
+ */
+@utility cut-r {
+  mask:
+    radial-gradient(circle 10px at 100% 0, #0000 97%, #000),
+    radial-gradient(circle 10px at 100% 100%, #0000 97%, #000);
+  mask-composite: intersect;
+}
+@utility cut-l {
+  mask:
+    radial-gradient(circle 10px at 0 0, #0000 97%, #000),
+    radial-gradient(circle 10px at 0 100%, #0000 97%, #000);
+  mask-composite: intersect;
+}
+@utility cut-b {
+  mask:
+    radial-gradient(circle 10px at 0 100%, #0000 97%, #000),
+    radial-gradient(circle 10px at 100% 100%, #0000 97%, #000);
+  mask-composite: intersect;
+}
+@utility cut-t {
+  mask:
+    radial-gradient(circle 10px at 0 0, #0000 97%, #000),
+    radial-gradient(circle 10px at 100% 0, #0000 97%, #000);
+  mask-composite: intersect;
+}
+
+@layer components {
+  .ticket-part {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-radius: var(--radius-ticket);
+  }
+  .ticket-part ::selection {
+    background: var(--accent-ink);
+    color: var(--accent);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 1.15rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 0.9375rem;
+    font-weight: 650;
+    line-height: 1.2;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      opacity 0.15s,
+      transform 0.1s;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-ink {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--fg) 85%, var(--bg));
+  }
+  .btn-line {
+    border-color: var(--border);
+    color: var(--fg);
+  }
+  .btn-line:hover:not(:disabled) {
+    border-color: var(--fg);
+  }
+  .btn-danger {
+    border-color: color-mix(in oklab, var(--danger) 45%, var(--card));
+    color: var(--danger);
+  }
+  .btn-danger:hover:not(:disabled) {
+    border-color: var(--danger);
+  }
+  /* On the coloured paper of a ticket. */
+  .btn-ticket {
+    background: var(--accent-ink);
+    color: var(--accent);
+  }
+  .btn-ticket:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+  .btn-small {
+    min-height: 2.25rem;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.875rem;
+  }
+
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 0.9375rem;
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+  .field:hover {
+    border-color: var(--muted);
+  }
+  .field:focus-visible {
+    border-color: var(--fg);
+    outline: 1px solid var(--fg);
+    outline-offset: 0;
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+
+  .panel {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+  }
+
+  /* Running text of the legal pages and the articles. */
+  .prose > * + * {
+    margin-top: 1.1em;
+  }
+  .prose h2 {
+    margin-top: 2em;
+    font-size: 1.2em;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--fg);
+  }
+  .prose h3 {
+    margin-top: 1.6em;
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .prose strong {
+    color: var(--fg);
+  }
+  .prose a {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .prose ul,
+  .prose ol {
+    padding-left: 1.3em;
+  }
+  .prose ul {
+    list-style: disc;
+  }
+  .prose ol {
+    list-style: decimal;
+  }
+  .prose li + li {
+    margin-top: 0.4em;
+  }
+  .prose blockquote {
+    padding-left: 1em;
+    border-left: 3px solid var(--border);
+  }
+  .prose pre {
+    overflow-x: auto;
+    padding: 1em;
+    border-radius: 6px;
+    background: var(--well);
+    font-size: 0.9em;
+  }
+  .prose img {
+    max-width: 100%;
+    border-radius: 6px;
+  }
+}
+
+/* A new ticket comes out of the machine. */
+@keyframes ticket-print {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-14px);
+  }
+  to {
+    clip-path: inset(0 0 -20px 0);
+    transform: none;
+  }
+}
+/* A stop that has just been passed is punched. */
+@keyframes punch {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@theme {
+  --animate-print: ticket-print 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-punch: punch 0.35s 0.25s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -59,21 +301,9 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-body {
-  background: var(--bg);
-  color: var(--fg);
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
 }

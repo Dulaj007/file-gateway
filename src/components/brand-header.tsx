@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { TicketMark } from "@/components/ticket-mark";
 
 export function BrandHeader({ siteName }: { siteName: string }) {
   return (
-    <header className="border-b border-border">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <Link href="/" className="text-lg font-semibold tracking-tight text-fg">
-          {siteName}
-        </Link>
-        <ThemeToggle />
-      </div>
+    <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
+      <Link href="/" className="flex min-w-0 items-center gap-2.5 text-lg font-bold">
+        <TicketMark className="h-5 w-auto shrink-0" />
+        <span className="truncate">{siteName}</span>
+      </Link>
+      <ThemeToggle />
     </header>
   );
 }
