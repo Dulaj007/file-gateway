@@ -1,32 +1,69 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import ReactMarkdown from "react-markdown";
-import { db } from "@/lib/db";
-import { getCurrentSiteRole } from "@/lib/site";
 import { GateWidget } from "@/components/gate-widget";
+import { getBlog, readingMinutes } from "@/lib/blog";
+import { db } from "@/lib/db";
+import { formatDate } from "@/lib/format";
+
+const getArticle = cache(async (slug: string) => {
+  const { key } = await getBlog();
+  return db.articlePage.findUnique({ where: { siteKey_slug: { siteKey: key, slug } } });
+});
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/article/[slug]">): Promise<Metadata> {
+  const article = await getArticle((await params).slug);
+  return article
+    ? { title: article.title, alternates: { canonical: `/${article.slug}` } }
+    : { title: "Not found" };
+}
 
 export default async function ArticlePage({ params }: PageProps<"/article/[slug]">) {
-  const { slug } = await params;
-  const role = await getCurrentSiteRole();
+  const article = await getArticle((await params).slug);
+  if (!article) notFound();
 
-  if (role !== "article1" && role !== "article2") {
-    notFound();
-  }
-
-  const article = await db.articlePage.findUnique({
-    where: { siteKey_slug: { siteKey: role, slug } },
+  const more = await db.articlePage.findMany({
+    where: { siteKey: article.siteKey, active: true, NOT: { id: article.id } },
+    orderBy: { createdAt: "desc" },
+    take: 3,
+    select: { id: true, slug: true, title: true },
   });
 
-  if (!article) {
-    notFound();
-  }
-
   return (
-    <article className="mx-auto w-full max-w-2xl px-6 py-16">
-      <h1 className="mb-8 text-2xl font-semibold tracking-tight text-fg">{article.title}</h1>
-      <div className="space-y-4 text-sm leading-relaxed text-muted [&_h2]:mb-2 [&_h2]:mt-8 [&_h2]:text-base [&_h2]:font-medium [&_h2]:text-fg [&_p]:mb-4 [&_strong]:text-fg">
-        <ReactMarkdown>{article.body}</ReactMarkdown>
-      </div>
+    <>
+      <article>
+        <h1 className="text-4xl leading-[1.12] font-bold text-balance sm:text-5xl">
+          {article.title}
+        </h1>
+        <p className="mt-4 text-sm text-muted">
+          <time dateTime={article.createdAt.toISOString()}>{formatDate(article.createdAt)}</time>,{" "}
+          {readingMinutes(article.body)} min
+        </p>
+        <div className="prose mt-10 max-w-[65ch] text-lg leading-[1.7]">
+          <ReactMarkdown>{article.body}</ReactMarkdown>
+        </div>
+      </article>
       <GateWidget />
-    </article>
+      {more.length > 0 && (
+        <nav aria-labelledby="more" className="mt-20 border-t border-border pt-8">
+          <h2 id="more" className="text-xl font-bold">
+            More to read
+          </h2>
+          <ul className="mt-4 flex flex-col gap-3 text-lg">
+            {more.map((other) => (
+              <li key={other.id}>
+                <Link href={`/${other.slug}`} className="underline underline-offset-4">
+                  {other.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </>
   );
 }
