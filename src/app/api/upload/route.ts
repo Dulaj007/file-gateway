@@ -7,9 +7,10 @@ import { UploadRejected } from "@/lib/storage";
 import { admitUpload, receiveUpload, recordUpload, removeSaved } from "@/lib/upload";
 import { buildDisplayLink, siteFromHeaders } from "@/lib/url";
 
-// Against scripts that retry without a pause. How much someone may upload per
-// day is a separate matter and set in the dashboard.
-const rateLimiter = createRateLimiter({ points: 20, duration: 60, blockDuration: 60 });
+// Against scripts that retry without a pause, but generous enough for someone who
+// drops a whole folder of photos. How much a person may upload per day is a
+// separate matter and set in the dashboard.
+const rateLimiter = createRateLimiter({ points: 60, duration: 60, blockDuration: 60 });
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
