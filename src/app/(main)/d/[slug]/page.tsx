@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { DeadLink } from "@/components/dead-link";
 import { FlowAction } from "@/components/flow-action";
 import { FlowTicket } from "@/components/flow-ticket";
+import { ReportLink } from "@/components/report-link";
 import { findDownloadableFile, openTicket, ticketCode } from "@/lib/flow";
 import { formatBytes, formatDate } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
@@ -63,6 +64,7 @@ export default async function StartPage({ params }: PageProps<"/d/[slug]">) {
           : "The file is on the next page."}
         {file.expiresAt && ` The file is kept until ${formatDate(file.expiresAt)}.`}
       </p>
+      <ReportLink slug={slug} />
     </div>
   );
 }

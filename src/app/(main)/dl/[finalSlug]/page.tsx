@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DeadLink } from "@/components/dead-link";
 import { FlowAction } from "@/components/flow-action";
 import { FlowTicket } from "@/components/flow-ticket";
+import { ReportLink } from "@/components/report-link";
 import { peekSession, remainingSeconds, stopsOf, ticketCode } from "@/lib/flow";
 import { formatDate } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
@@ -54,6 +55,7 @@ export default async function FinalPage({ params, searchParams }: PageProps<"/dl
             </code>
           </details>
         )}
+        <ReportLink slug={file.publicSlug} />
       </div>
     </div>
   );
