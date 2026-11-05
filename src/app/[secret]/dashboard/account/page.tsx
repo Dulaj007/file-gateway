@@ -1,14 +1,18 @@
+import type { Metadata } from "next";
 import { PasswordForm } from "@/components/password-form";
 import { requireAdminPage } from "@/lib/auth";
 
-export default async function AccountPage({ params }: PageProps<"/[secret]/dashboard/account">) {
-  const { secret } = await params;
-  const { admin } = await requireAdminPage(secret);
+export const metadata: Metadata = { title: "Account" };
 
+export default async function AccountPage({ params }: PageProps<"/[secret]/dashboard/account">) {
+  const { admin } = await requireAdminPage((await params).secret);
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-fg">Account</h1>
-      <PasswordForm secret={secret} username={admin.username} />
-    </div>
+    <>
+      <h1 className="page-title">Account</h1>
+      <p className="mb-5 text-muted">
+        Signed in as <strong className="text-fg">{admin.username}</strong>.
+      </p>
+      <PasswordForm username={admin.username} />
+    </>
   );
 }

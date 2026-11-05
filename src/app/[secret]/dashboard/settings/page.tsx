@@ -1,14 +1,16 @@
+import type { Metadata } from "next";
 import { SettingsForm } from "@/components/settings-form";
 import { requireAdminPage } from "@/lib/auth";
+import { serializeSettings } from "@/lib/settings";
+
+export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage({ params }: PageProps<"/[secret]/dashboard/settings">) {
-  const { secret } = await params;
-  await requireAdminPage(secret);
-
+  const { settings } = await requireAdminPage((await params).secret);
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-fg">Settings</h1>
-      <SettingsForm secret={secret} />
-    </div>
+    <>
+      <h1 className="page-title">Settings</h1>
+      <SettingsForm settings={serializeSettings(settings)} />
+    </>
   );
 }
