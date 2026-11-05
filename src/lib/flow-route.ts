@@ -4,6 +4,7 @@ import { corsPreflight, matchOrigin, withCors } from "@/lib/cors";
 import type { Refusal } from "@/lib/flow";
 import { getClientIp } from "@/lib/ipusage";
 import { checkRateLimit, createRateLimiter } from "@/lib/ratelimit";
+import { readJson } from "@/lib/read-json";
 import { getSettings } from "@/lib/settings";
 import type { Setting } from "@/generated/prisma/client";
 
@@ -55,7 +56,7 @@ export function flowRoute<Body>(options: {
         origin
       );
     }
-    const parsed = options.body.safeParse(await request.json().catch(() => null));
+    const parsed = options.body.safeParse(await readJson(request));
     if (!parsed.success) {
       return withCors(NextResponse.json({ error: "Invalid request." }, { status: 400 }), origin);
     }
