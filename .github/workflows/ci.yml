@@ -34,3 +34,38 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Starts it the way it runs on a server, behind Caddy and over HTTPS.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CADDY_OPTIONS: local_certs
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write .env
+        run: |
+          cat > .env <<EOF
+          SESSION_SECRET=$(openssl rand -hex 32)
+          TOKEN_SECRET=$(openssl rand -hex 32)
+          ADMIN_USERNAME=owner
+          ADMIN_PASSWORD=$(openssl rand -hex 16)
+          ADMIN_SECRET_PATH=backroom
+          MAIN_DOMAIN=main.test
+          ARTICLE1_DOMAIN=one.test
+          ARTICLE2_DOMAIN=two.test
+          EOF
+      - run: docker compose up --detach --build --wait --wait-timeout 120
+      - run: docker compose exec -T app node_modules/.bin/tsx scripts/seed-articles.ts
+      - name: Upload, walk through, download
+        run: node tests/smoke.mjs https main.test one.test two.test
+      - name: No certificate for a foreign domain
+        run: "! curl -sk --max-time 20 --resolve other.test:443:127.0.0.1 https://other.test/"
+      - name: Backup, and a restart that keeps everything
+        run: |
+          docker compose exec -T app node_modules/.bin/tsx scripts/backup.ts
+          docker compose restart app
+          docker compose up --detach --wait --wait-timeout 60
+          curl -skf --resolve main.test:443:127.0.0.1 https://main.test/api/health
+      - if: failure()
+        run: docker compose logs --tail 100
