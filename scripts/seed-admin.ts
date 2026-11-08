@@ -11,17 +11,17 @@ async function main() {
   const settings = await getSettings();
   console.log(`Settings row ready (adminSecretPath="${settings.adminSecretPath}").`);
 
-  const username = process.env.ADMIN_USERNAME;
-  const password = process.env.ADMIN_PASSWORD;
-
-  if (!username || !password) {
-    throw new Error("ADMIN_USERNAME and ADMIN_PASSWORD must be set (see .env.example).");
-  }
-
+  // First of all, because the password may be removed from the file afterwards.
   const existing = await db.adminUser.findFirst();
   if (existing) {
     console.log(`Admin user already exists ("${existing.username}") — skipping.`);
     return;
+  }
+
+  const username = process.env.ADMIN_USERNAME;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!username || !password) {
+    throw new Error("ADMIN_USERNAME and ADMIN_PASSWORD must be set (see .env.example).");
   }
 
   if (password.length < MIN_PASSWORD_LENGTH || password === "change-me-strong") {
