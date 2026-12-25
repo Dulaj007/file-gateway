@@ -33,17 +33,15 @@ export async function POST(request: Request, context: RouteContext<"/[secret]/ap
   const json = await request.json().catch(() => null);
   const parsed = createSchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid article.", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid article.", issues: parsed.error.issues },
+      { status: 400 }
+    );
   }
 
-  const article = await db.articlePage
-    .create({ data: parsed.data })
-    .catch(() => null);
+  const article = await db.articlePage.create({ data: parsed.data }).catch(() => null);
   if (!article) {
-    return NextResponse.json(
-      { error: "That slug is already used on this site." },
-      { status: 409 }
-    );
+    return NextResponse.json({ error: "That slug is already used on this site." }, { status: 409 });
   }
 
   return NextResponse.json({ article }, { status: 201 });

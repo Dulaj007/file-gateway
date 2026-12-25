@@ -177,7 +177,11 @@ function IdentitySection({
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Site name">
-            <input className={input} value={form.siteName} onChange={(e) => set("siteName", e.target.value)} />
+            <input
+              className={input}
+              value={form.siteName}
+              onChange={(e) => set("siteName", e.target.value)}
+            />
           </Field>
           <Field label="Tagline">
             <input
@@ -198,7 +202,9 @@ function IdentitySection({
             <select
               className={input}
               value={form.themeDefault}
-              onChange={(e) => set("themeDefault", e.target.value as IdentityFields["themeDefault"])}
+              onChange={(e) =>
+                set("themeDefault", e.target.value as IdentityFields["themeDefault"])
+              }
             >
               <option value="system">System</option>
               <option value="light">Light</option>
@@ -251,32 +257,47 @@ function IdentitySection({
       </div>
 
       <div className="mt-6">
-        <SaveBar dirty={dirty} pending={pending} savedAt={savedAt} error={error} onSave={handleSave} />
+        <SaveBar
+          dirty={dirty}
+          pending={pending}
+          savedAt={savedAt}
+          error={error}
+          onSave={handleSave}
+        />
       </div>
     </section>
   );
 }
 
 function LivePreview({ form }: { form: IdentityFields }) {
-  const accent = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(form.accentColor) ? form.accentColor : "#888888";
+  const accent = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(form.accentColor)
+    ? form.accentColor
+    : "#888888";
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Header preview</p>
+        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+          Header preview
+        </p>
         <div className="rounded-xl border border-border bg-bg p-4">
           <div className="flex items-center justify-between">
             <span className="text-base font-semibold tracking-tight text-fg">
               {form.siteName || "Site name"}
             </span>
-            <span className="h-6 w-6 rounded-full border border-border" style={{ background: accent }} />
+            <span
+              className="h-6 w-6 rounded-full border border-border"
+              style={{ background: accent }}
+            />
           </div>
           {form.siteTagline && <p className="mt-1 text-xs text-muted">{form.siteTagline}</p>}
         </div>
       </div>
 
       <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Share card preview</p>
+        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+          Share card preview
+        </p>
         <div className="overflow-hidden rounded-xl border border-border bg-bg">
           <div className="flex h-28 items-center justify-center bg-card text-xs text-muted">
             {form.ogImageUrl ? (
@@ -287,7 +308,9 @@ function LivePreview({ form }: { form: IdentityFields }) {
             )}
           </div>
           <div className="p-3">
-            <p className="truncate text-sm font-medium text-fg">{form.metaTitle || form.siteName}</p>
+            <p className="truncate text-sm font-medium text-fg">
+              {form.metaTitle || form.siteName}
+            </p>
             <p className="mt-0.5 line-clamp-2 text-xs text-muted">
               {form.metaDescription || form.siteTagline}
             </p>
@@ -405,7 +428,9 @@ function LimitsSection({
             min={0}
             className={input}
             value={form.bandwidthLimitKBps}
-            onChange={(e) => set("bandwidthLimitKBps", Math.max(0, Math.round(Number(e.target.value))))}
+            onChange={(e) =>
+              set("bandwidthLimitKBps", Math.max(0, Math.round(Number(e.target.value))))
+            }
           />
         </Field>
         <Field label="Start-page timer (s)">
@@ -451,7 +476,9 @@ function LimitsSection({
           <select
             className={input}
             value={form.articleHops}
-            onChange={(e) => set("articleHops", Number(e.target.value) as LimitsFields["articleHops"])}
+            onChange={(e) =>
+              set("articleHops", Number(e.target.value) as LimitsFields["articleHops"])
+            }
           >
             <option value={1}>1 (single article)</option>
             <option value={2}>2 (two articles)</option>
@@ -460,7 +487,13 @@ function LimitsSection({
       </div>
 
       <div className="mt-6">
-        <SaveBar dirty={dirty} pending={pending} savedAt={savedAt} error={error} onSave={handleSave} />
+        <SaveBar
+          dirty={dirty}
+          pending={pending}
+          savedAt={savedAt}
+          error={error}
+          onSave={handleSave}
+        />
       </div>
     </section>
   );

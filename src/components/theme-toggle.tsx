@@ -36,9 +36,7 @@ export function ThemeToggle() {
             title={label}
             onClick={() => setTheme(value)}
             className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-              active
-                ? "bg-accent text-accent-foreground"
-                : "text-muted hover:text-fg"
+              active ? "bg-accent text-accent-foreground" : "text-muted hover:text-fg"
             }`}
           >
             <Icon size={16} aria-hidden="true" />

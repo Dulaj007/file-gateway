@@ -1,3 +1,6 @@
 .next
 node_modules
 prisma/migrations
+src/generated
+uploads
+package-lock.json

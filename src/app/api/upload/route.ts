@@ -9,7 +9,12 @@ import { evaluateIpQuota, getClientIp, getIpUsageToday } from "@/lib/ipusage";
 import { checkRateLimit, createRateLimiter } from "@/lib/ratelimit";
 import { getSettings } from "@/lib/settings";
 import { randomSlug } from "@/lib/slug";
-import { getStorageUsedBytes, saveUploadStream, UploadRejected, wouldExceedStorageCap } from "@/lib/storage";
+import {
+  getStorageUsedBytes,
+  saveUploadStream,
+  UploadRejected,
+  wouldExceedStorageCap,
+} from "@/lib/storage";
 import { buildDisplayLink } from "@/lib/url";
 
 type SaveResult = Awaited<ReturnType<typeof saveUploadStream>>;

@@ -10,19 +10,19 @@ export default async function PrivacyPage() {
   return (
     <ProsePage title="Privacy Policy">
       <p>
-        This policy explains what {settings.siteName} collects when you upload or download a
-        file, and why.
+        This policy explains what {settings.siteName} collects when you upload or download a file,
+        and why.
       </p>
       <h2>What we collect</h2>
       <p>
-        When you upload a file, we store the file itself, its size and type, the upload time,
-        and the IP address of the uploader. The IP address is used only for abuse prevention
-        (per-IP rate and size limits) and is not shared with third parties.
+        When you upload a file, we store the file itself, its size and type, the upload time, and
+        the IP address of the uploader. The IP address is used only for abuse prevention (per-IP
+        rate and size limits) and is not shared with third parties.
       </p>
       <h2>How long files are kept</h2>
       <p>
-        Files are kept until their configured expiry, or until removed by the site owner,
-        whichever comes first.
+        Files are kept until their configured expiry, or until removed by the site owner, whichever
+        comes first.
       </p>
       <h2>Cookies</h2>
       <p>

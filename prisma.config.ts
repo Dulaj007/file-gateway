@@ -1,9 +1,8 @@
 import { config } from "dotenv";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
-// Prisma 7's CLI no longer auto-loads .env files, unlike Next.js — load our
-// local dev values explicitly so `prisma migrate dev` etc. see DATABASE_URL.
-config({ path: ".env.local" });
+// The Prisma CLI does not read .env files on its own, unlike Next.js.
+config({ path: [".env.local", ".env"], quiet: true });
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -11,6 +10,8 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // `prisma generate` runs after every install, before anyone has written an
+    // .env file. It needs no database, so a missing value must not stop it.
+    url: process.env.DATABASE_URL ?? "file:./prisma/dev.db",
   },
 });

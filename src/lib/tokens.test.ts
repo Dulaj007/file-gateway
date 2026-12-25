@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  signDownloadToken,
-  signStepToken,
-  verifyDownloadToken,
-  verifyStepToken,
-} from "./tokens";
+import { signDownloadToken, signStepToken, verifyDownloadToken, verifyStepToken } from "./tokens";
 
 describe("step tokens", () => {
   it("round-trips a valid payload", async () => {

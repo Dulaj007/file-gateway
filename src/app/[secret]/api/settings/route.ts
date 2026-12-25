@@ -86,7 +86,9 @@ export async function PUT(request: Request, context: RouteContext<"/[secret]/api
   ]);
   if (parsed.data.adminSecretPath && RESERVED_PATHS.has(parsed.data.adminSecretPath)) {
     return NextResponse.json(
-      { error: `"${parsed.data.adminSecretPath}" is reserved and can't be used as the admin path.` },
+      {
+        error: `"${parsed.data.adminSecretPath}" is reserved and can't be used as the admin path.`,
+      },
       { status: 400 }
     );
   }

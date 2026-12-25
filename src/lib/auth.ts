@@ -48,13 +48,15 @@ export async function createAdminSession(username: string): Promise<IronSession<
 // login and stored server-side in the session must match what the client
 // sends back in a header. A forged cross-site request can ride the session
 // cookie automatically, but it cannot know this value.
-export function verifyCsrf(session: IronSession<AdminSessionData>, headerToken: string | null): boolean {
+export function verifyCsrf(
+  session: IronSession<AdminSessionData>,
+  headerToken: string | null
+): boolean {
   return Boolean(session.csrfToken) && headerToken === session.csrfToken;
 }
 
 export type AdminApiGuard =
-  | { ok: true; session: IronSession<AdminSessionData> }
-  | { ok: false; response: NextResponse };
+  { ok: true; session: IronSession<AdminSessionData> } | { ok: false; response: NextResponse };
 
 // Shared boilerplate for every /[secret]/api/* route: wrong secret path
 // looks exactly like a route that doesn't exist (404, not 403 — this must

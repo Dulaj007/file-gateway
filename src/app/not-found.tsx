@@ -8,10 +8,7 @@ export default function NotFound() {
       <p className="text-sm text-muted">
         This page doesn&apos;t exist, or isn&apos;t available on this site.
       </p>
-      <Link
-        href="/"
-        className="text-sm font-medium text-accent underline-offset-4 hover:underline"
-      >
+      <Link href="/" className="text-sm font-medium text-accent underline-offset-4 hover:underline">
         Go home
       </Link>
     </GatewayCard>

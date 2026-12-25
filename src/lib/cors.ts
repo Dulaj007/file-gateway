@@ -8,7 +8,9 @@ import { NextResponse } from "next/server";
 // origin to echo back (required for a non-wildcard Access-Control-Allow-Origin)
 // or null if the request's Origin doesn't match the configured domain.
 export function matchOrigin(request: Request, allowedDomains: string | string[]): string | null {
-  const domains = (Array.isArray(allowedDomains) ? allowedDomains : [allowedDomains]).filter(Boolean);
+  const domains = (Array.isArray(allowedDomains) ? allowedDomains : [allowedDomains]).filter(
+    Boolean
+  );
   if (domains.length === 0) return null;
 
   const origin = request.headers.get("origin");

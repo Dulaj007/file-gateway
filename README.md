@@ -41,6 +41,7 @@ has no client-only gate.
 ## Features
 
 **Upload & delivery**
+
 - Drag-and-drop upload with real-time progress; magic-byte file-type
   detection (never trusts the extension); per-type size ceilings; per-IP
   daily quota; global storage cap
@@ -49,6 +50,7 @@ has no client-only gate.
   stays valid and shareable once copied)
 
 **The gateway flow**
+
 - HS256-signed, short-TTL, nonce-rotated step tokens; a one-time final
   download token; every hop server-verified
 - One or two article hops (`articleHops`), each drawing a random active post
@@ -56,6 +58,7 @@ has no client-only gate.
 
 **Admin dashboard** (hidden at a configurable secret path, never linked
 publicly)
+
 - Full file management: search/filter, quick-download, enable/disable,
   change expiry, delete
 - Site Identity & Appearance editor with a live header/share-card preview —
@@ -66,6 +69,7 @@ publicly)
 - Storage/file stats, recomputed from the database on every load
 
 **Security & housekeeping**
+
 - argon2 password hashing, rate-limited login with a generic failure
   message, `httpOnly`/`secure`/`sameSite=lax` session cookie, CSRF on every
   admin mutation
@@ -78,6 +82,7 @@ publicly)
   fallback for anyone who'd rather not rely on the in-process scheduler)
 
 **Design**
+
 - Modern, minimal UI — Tailwind v4 + CSS variables + `next-themes`, one
   admin-configurable accent color, light/dark/system with no flash-of-wrong-theme
 
@@ -105,14 +110,14 @@ available at `/api/health`. The admin dashboard lives at
 
 See [`.env.example`](./.env.example) for the full list. At minimum you need:
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | SQLite file path |
-| `SESSION_SECRET` / `TOKEN_SECRET` | generate with `openssl rand -base64 48` |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | seeded once by `npm run db:seed`, then rotate from the dashboard |
-| `UPLOAD_DIR` | where files are stored on disk |
+| Variable                                                                 | Purpose                                                               |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `DATABASE_URL`                                                           | SQLite file path                                                      |
+| `SESSION_SECRET` / `TOKEN_SECRET`                                        | generate with `openssl rand -base64 48`                               |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD`                                      | seeded once by `npm run db:seed`, then rotate from the dashboard      |
+| `UPLOAD_DIR`                                                             | where files are stored on disk                                        |
 | `MAIN_DOMAIN` / `ARTICLE1_DOMAIN` / `ARTICLE2_DOMAIN` / `DISPLAY_DOMAIN` | seed the initial routing config (all editable later in the dashboard) |
-| `ADMIN_SECRET_PATH` | the hidden admin path segment |
+| `ADMIN_SECRET_PATH`                                                      | the hidden admin path segment                                         |
 
 Locally, `*.localhost` subdomains (e.g. `article1.localhost:3000`) resolve to
 loopback with no hosts-file changes, which is enough to exercise real
@@ -120,15 +125,15 @@ host-based routing in a browser.
 
 ## Scripts
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` / `build` / `start` | Next.js dev / production build / serve |
-| `npm run lint` / `typecheck` | ESLint / `tsc --noEmit` |
-| `npm run format` / `format:check` | Prettier |
-| `npm run test` | Vitest |
-| `npm run db:seed` | create the admin account (idempotent) |
-| `npm run db:seed-articles` | seed a few sample article posts |
-| `npm run cleanup` | run the housekeeping job once (see below) |
+| Command                           | Purpose                                   |
+| --------------------------------- | ----------------------------------------- |
+| `npm run dev` / `build` / `start` | Next.js dev / production build / serve    |
+| `npm run lint` / `typecheck`      | ESLint / `tsc --noEmit`                   |
+| `npm run format` / `format:check` | Prettier                                  |
+| `npm run test`                    | Vitest                                    |
+| `npm run db:seed`                 | create the admin account (idempotent)     |
+| `npm run db:seed-articles`        | seed a few sample article posts           |
+| `npm run cleanup`                 | run the housekeeping job once (see below) |
 
 ## Self-cleaning storage
 

@@ -1,3 +1,4 @@
+import "./env";
 import { db } from "@/lib/db";
 
 // Sample blog content so the gate widget has somewhere real to live. Phase 7
