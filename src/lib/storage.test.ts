@@ -73,7 +73,7 @@ describe("saveUploadStream", () => {
 
     await expect(
       saveUploadStream(stream, { image: 1_000, video: 1_000, zip: 100 })
-    ).rejects.toThrow(/exceeds the maximum/);
+    ).rejects.toThrow(/larger than allowed/);
 
     // The partial file must not be left behind on disk.
     expect(await readdir(uploadDir)).toEqual([]);

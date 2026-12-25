@@ -21,7 +21,7 @@ export async function getStats(): Promise<Stats> {
   const settings = await getSettings();
 
   const [usedBytes, totalFiles, activeFiles, disabledFiles, expiredFiles] = await Promise.all([
-    getStorageUsedBytes(),
+    getStorageUsedBytes(db),
     db.fileItem.count(),
     db.fileItem.count({
       where: { downloadEnabled: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },

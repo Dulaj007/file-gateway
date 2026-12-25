@@ -1,12 +1,11 @@
-import { createWriteStream } from "node:fs";
-import { access, mkdir, rm } from "node:fs/promises";
+import { access, mkdir, open, rm, statfs } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import type { Readable } from "node:stream";
-import { db } from "@/lib/db";
 import { detectCategory, type UploadCategory } from "@/lib/filetype";
 import { randomStoredName } from "@/lib/slug";
 import { createThrottle } from "@/lib/throttle";
+import type { Prisma } from "@/generated/prisma/client";
 
 // file-type's own guidance: a few KB is enough to reliably identify any
 // supported format from its magic bytes.
@@ -31,16 +30,20 @@ export async function storedFileExists(storedName: string): Promise<boolean> {
   );
 }
 
-export async function getStorageUsedBytes(): Promise<bigint> {
-  const result = await db.fileItem.aggregate({
-    where: { status: "active" },
-    _sum: { sizeBytes: true },
-  });
+export async function getStorageUsedBytes(client: Prisma.TransactionClient): Promise<bigint> {
+  const result = await client.fileItem.aggregate({ _sum: { sizeBytes: true } });
   return result._sum.sizeBytes ?? 0n;
 }
 
-// Pure comparison, kept separate from the DB sum above so it's trivial to
-// unit test (SDD §14: "storage-cap ... math").
+// What is left on the disk itself. The cap in the settings is a wish, a full
+// disk would also stop the database.
+export async function getDiskFreeBytes(): Promise<bigint> {
+  const uploadDir = resolveUploadDir();
+  await mkdir(uploadDir, { recursive: true });
+  const { bavail, bsize } = await statfs(uploadDir, { bigint: true });
+  return bavail * bsize;
+}
+
 export function wouldExceedStorageCap(
   usedBytes: bigint,
   incomingBytes: bigint,
@@ -102,7 +105,10 @@ export async function saveUploadStream(
   const detected = await detectCategory(Buffer.concat(initialChunks));
   if (!detected) {
     fileStream.destroy();
-    throw new UploadRejected(415, "Unsupported file type.");
+    throw new UploadRejected(
+      415,
+      "This type of file is not accepted. Images, videos and zip archives are."
+    );
   }
 
   const maxBytes = maxBytesByCategory[detected.category];
@@ -110,19 +116,20 @@ export async function saveUploadStream(
   const filePath = path.join(uploadDir, storedName);
 
   const hash = createHash("sha256");
-  const writeStream = createWriteStream(filePath);
   const wait = createThrottle(bandwidthLimitKBps * 1024);
   let totalBytes = 0;
+
+  // Opened before anything can go wrong. A file that is still being created while
+  // it is removed would come back empty, and nobody would ever delete it.
+  const target = await open(filePath, "wx");
 
   async function writeChunk(chunk: Buffer) {
     totalBytes += chunk.length;
     if (totalBytes > maxBytes) {
-      throw new UploadRejected(413, "File exceeds the maximum allowed size for its type.");
+      throw new UploadRejected(413, "This file is larger than allowed for its type.");
     }
     hash.update(chunk);
-    if (!writeStream.write(chunk)) {
-      await new Promise<void>((resolve) => writeStream.once("drain", () => resolve()));
-    }
+    await target.appendFile(chunk);
     await wait(chunk.length);
   }
 
@@ -137,11 +144,9 @@ export async function saveUploadStream(
         await writeChunk(value);
       }
     }
-    await new Promise<void>((resolve, reject) => {
-      writeStream.end((err?: Error | null) => (err ? reject(err) : resolve()));
-    });
+    await target.close();
   } catch (err) {
-    writeStream.destroy();
+    await target.close().catch(() => {});
     fileStream.destroy();
     await rm(filePath, { force: true });
     throw err;

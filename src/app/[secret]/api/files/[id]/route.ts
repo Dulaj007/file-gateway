@@ -1,12 +1,11 @@
-import { rm } from "node:fs/promises";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logAudit } from "@/lib/audit";
 import { requireAdminApi } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { deleteFile } from "@/lib/delete-file";
 import { serializeFile } from "@/lib/files";
 import { getClientIp } from "@/lib/ipusage";
-import { getStoredFilePath } from "@/lib/storage";
 import type { Prisma } from "@/generated/prisma/client";
 
 const bodySchema = z.object({
@@ -54,8 +53,7 @@ export async function DELETE(request: Request, context: RouteContext<"/[secret]/
     return NextResponse.json({ error: "File not found." }, { status: 404 });
   }
 
-  await rm(getStoredFilePath(file.storedName), { force: true });
-  await db.fileItem.delete({ where: { id } });
+  await deleteFile(file);
   await logAudit("delete", file.originalName, getClientIp(request));
 
   return NextResponse.json({ ok: true });

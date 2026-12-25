@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeExpiresAt } from "./expiry";
+import { computeExpiresAt, expiryChoices } from "./expiry";
 
 describe("computeExpiresAt", () => {
   const now = new Date("2026-01-01T00:00:00.000Z");
@@ -22,5 +22,12 @@ describe("computeExpiresAt", () => {
 
   it("throws on an unrecognized value", () => {
     expect(() => computeExpiresAt("banana", now)).toThrow(/Unknown expiry duration/);
+  });
+});
+
+describe("expiryChoices", () => {
+  it("offers the time set in the dashboard and everything shorter", () => {
+    expect(expiryChoices("7d")).toEqual(["1d", "7d"]);
+    expect(expiryChoices("never")).toEqual(["1d", "7d", "30d", "never"]);
   });
 });

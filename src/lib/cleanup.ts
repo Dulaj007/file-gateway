@@ -1,7 +1,9 @@
 import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { db } from "@/lib/db";
-import { getStoredFilePath, resolveUploadDir } from "@/lib/storage";
+import { deleteFile } from "@/lib/delete-file";
+import { getSettings } from "@/lib/settings";
+import { resolveUploadDir } from "@/lib/storage";
 
 // A disk file just written by an in-flight upload has no FileItem row yet —
 // saveUploadStream() writes the bytes to their final storedName *before*
@@ -15,6 +17,7 @@ export type CleanupResult = {
   expiredFilesDeleted: number;
   expiredSessionsDeleted: number;
   orphanFilesDeleted: number;
+  logEntriesDeleted: number;
 };
 
 // Pure — kept separate from the directory scan so it's trivial to unit test.
@@ -37,55 +40,66 @@ export function findOrphanFileNames(
     .map((entry) => entry.name);
 }
 
-// Deletes expired files (disk + DB), purges expired DownloadSession rows,
-// and reclaims orphaned disk files with no matching FileItem row. Safe to
-// call repeatedly/concurrently: each deletion is independent and a
-// not-found on the DB side (e.g. an admin deleted the same file
-// concurrently) is treated as already-done, not an error.
+// Safe to run at any time, also twice at once: whatever is already gone is simply
+// not counted.
 export async function runCleanup(now: Date = new Date()): Promise<CleanupResult> {
   const expiredFiles = await db.fileItem.findMany({
     where: { expiresAt: { not: null, lte: now } },
     select: { id: true, storedName: true },
   });
+  let expiredFilesDeleted = 0;
   for (const file of expiredFiles) {
-    await rm(getStoredFilePath(file.storedName), { force: true });
-    await db.fileItem.delete({ where: { id: file.id } }).catch(() => {});
+    if (await deleteFile(file)) expiredFilesDeleted++;
   }
 
   const { count: expiredSessionsDeleted } = await db.downloadSession.deleteMany({
     where: { expiresAt: { lte: now } },
   });
 
-  const uploadDir = resolveUploadDir();
-  let diskEntries: { name: string; mtimeMs: number }[] = [];
-  try {
-    const dirents = await readdir(uploadDir, { withFileTypes: true });
-    diskEntries = await Promise.all(
-      dirents
-        .filter((d) => d.isFile())
-        .map(async (d) => {
-          const s = await stat(path.join(uploadDir, d.name));
-          return { name: d.name, mtimeMs: s.mtimeMs };
-        })
-    );
-  } catch {
-    diskEntries = []; // upload dir doesn't exist yet — nothing to reconcile
-  }
-
-  let orphanFilesDeleted = 0;
-  if (diskEntries.length > 0) {
-    const known = await db.fileItem.findMany({ select: { storedName: true } });
-    const knownSet = new Set(known.map((f) => f.storedName));
-    const orphans = findOrphanFileNames(diskEntries, knownSet, now.getTime());
-    for (const name of orphans) {
-      await rm(path.join(uploadDir, name), { force: true }).catch(() => {});
-      orphanFilesDeleted++;
-    }
-  }
-
   return {
-    expiredFilesDeleted: expiredFiles.length,
+    expiredFilesDeleted,
     expiredSessionsDeleted,
-    orphanFilesDeleted,
+    orphanFilesDeleted: await deleteOrphans(now),
+    logEntriesDeleted: await eraseOldAddresses(now),
   };
+}
+
+async function deleteOrphans(now: Date): Promise<number> {
+  const uploadDir = resolveUploadDir();
+  const names = await readdir(uploadDir).catch(() => []); // not there before the first upload
+  const entries = await Promise.all(
+    names.map(async (name) => {
+      const info = await stat(path.join(uploadDir, name)).catch(() => null);
+      return info?.isFile() ? [{ name, mtimeMs: info.mtimeMs }] : [];
+    })
+  );
+  if (names.length === 0) return 0;
+
+  const known = await db.fileItem.findMany({ select: { storedName: true } });
+  const orphans = findOrphanFileNames(
+    entries.flat(),
+    new Set(known.map((file) => file.storedName)),
+    now.getTime()
+  );
+  let deleted = 0;
+  for (const name of orphans) {
+    // One file that cannot be deleted must not keep the others from going.
+    await rm(path.join(uploadDir, name), { force: true }).then(
+      () => deleted++,
+      (error) => console.error("[cleanup] could not delete", name, error)
+    );
+  }
+  return deleted;
+}
+
+// An IP address is personal data. The privacy page names this period.
+async function eraseOldAddresses(now: Date): Promise<number> {
+  const { logRetentionDays } = await getSettings();
+  const limit = new Date(now.getTime() - logRetentionDays * 24 * 60 * 60 * 1000);
+  await db.fileItem.updateMany({
+    where: { createdAt: { lt: limit }, NOT: { uploaderIp: "" } },
+    data: { uploaderIp: "" },
+  });
+  const { count } = await db.auditLog.deleteMany({ where: { createdAt: { lt: limit } } });
+  return count;
 }
