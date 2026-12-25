@@ -2,6 +2,8 @@
 
 > A single-VPS file hosting site with a public upload page, a secret admin dashboard, and a multi-domain "download gateway" flow (start → article 1 → article 2 → final download). Written as a build spec, broken into phases with acceptance criteria.
 
+> **This is the plan the first version was built from.** All its phases are done. Version 2 differs from it in some places: the server checks the waiting times, several files can be uploaded at once, uploaders can delete their files, broken-off downloads can be resumed, and there are reports, an activity log and backups. Where the two disagree, the [README](README.md) and the code are right.
+
 ---
 
 ## 0. How to use this document

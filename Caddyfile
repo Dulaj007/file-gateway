@@ -1,25 +1,22 @@
-# Caddyfile skeleton (SDD §13) — filled in for real during Phase 10.
-# Replace the placeholder domains below with the values from Settings/.env
-# (MAIN_DOMAIN, ARTICLE1_DOMAIN, ARTICLE2_DOMAIN). All roles are served by
-# the same app instance on 127.0.0.1:3000; Next's own host-aware routing
-# (proxy.ts, Phase 4) decides which "site" renders for a given Host header.
-
+# One app answers on every domain and decides by the name what to show. So Caddy
+# does not need to know the domains: it asks the app, and a domain that is entered in
+# the dashboard works right away.
 {
-	# email you@example.com   # uncomment + set for Let's Encrypt notices
+	on_demand_tls {
+		ask http://{$APP:127.0.0.1:3000}/api/domain
+	}
+	{$CADDY_OPTIONS}
 }
 
-abc.com {
-	reverse_proxy 127.0.0.1:3000
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy {$APP:127.0.0.1:3000}
 }
 
-xyz.com, rtx.com {
-	reverse_proxy 127.0.0.1:3000
-	header Strict-Transport-Security "max-age=31536000"
+http:// {
+	redir https://{host}{uri} permanent
 }
-
-# DISPLAY domain (optional): do NOT blanket-redirect here — the app handles
-# `display/{slug}` -> `MAIN/d/{slug}` itself so slugs map correctly.
-# links.abc.com {
-# 	reverse_proxy 127.0.0.1:3000
-# }

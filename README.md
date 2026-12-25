@@ -1,164 +1,181 @@
-# FileGateway
+# File Gateway
 
-**A self-hosted file host with a timed, multi-hop download gateway.**
-Upload a file and get a link — but visitors don't land straight on the
-download. They pass through one or two normal-looking blog posts first, each
-gated behind a short timer and a signed, single-use, anti-skip token, before
-the real file unlocks. Every part of the site — brand, theme, limits, timers,
-domains, and the article content itself — is configurable at runtime from a
-hidden admin dashboard, with zero code changes.
+Hand in a file, get a link. A small file host for your own server, where the way to a download can lead over your own blogs.
 
-Built as a single host-aware Next.js application (one app, one database,
-three public-facing domain roles) rather than separate services.
+[![CI](https://github.com/Dulaj007/file-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/Dulaj007/file-gateway/actions/workflows/ci.yml)
 
----
+![The start page: a yellow ticket to drop files on, and below it the tickets of two uploaded files with link and QR code](docs/upload.webp)
 
-## How it works
+Visitors upload pictures, videos and zip archives without an account. Whoever opens the link gets a ticket and carries it over one or two articles to the download, with a short wait at each stop:
 
-```
-Visitor uploads a file  →  gets a link (MAIN domain)
-        │
-        ▼
-  /d/{slug}  (start page, timer)
-        │  signed step token, nonce-rotated on every hop
-        ▼
-  Article 1  (ARTICLE_1 domain — a normal-looking post, gate hidden until a valid token arrives)
-        │
-        ▼
-  Article 2  (ARTICLE_2 domain — same, if articleHops = 2)
-        │
-        ▼
-  /dl/{slug}  (final page, timer)
-        │  one-time download token
-        ▼
-  File streams to the visitor (Range support, correct Content-Type/Disposition)
-```
+![Four pages on a phone: the start of the way, an article, the ticket below the article, and the download](docs/way.webp)
 
-Skipping any step, reusing an old token, or hitting the file endpoint
-directly without a valid last-step token is rejected server-side — the flow
-has no client-only gate.
+It is one Next.js app with one SQLite database. The same app answers on every domain and decides by the name whether to show the file host, a blog, or a short link.
 
-## Features
+## What it can do
 
-**Upload & delivery**
+**For people who upload**
 
-- Drag-and-drop upload with real-time progress; magic-byte file-type
-  detection (never trusts the extension); per-type size ceilings; per-IP
-  daily quota; global storage cap
-- Configurable link expiry (1d / 7d / 30d / never); Range-request support for
-  large files; one-time-view result screen (the link is lost on refresh, but
-  stays valid and shareable once copied)
+- Several files at once by drag and drop or file dialog, with progress, cancel and retry
+- A link and a QR code for each file. The browser remembers the tickets, so files can be deleted again later.
+- The uploader chooses how long a file is kept, up to the limit you set
 
-**The gateway flow**
+**For people who download**
 
-- HS256-signed, short-TTL, nonce-rotated step tokens; a one-time final
-  download token; every hop server-verified
-- One or two article hops (`articleHops`), each drawing a random active post
-  per site so the "blog" never looks static
+- A broken-off download goes on where it stopped, and a checksum shows whether the file is complete
+- A form to report a file that should not be there
+- Works on a phone and with the keyboard, in light and dark
 
-**Admin dashboard** (hidden at a configurable secret path, never linked
-publicly)
+**For you**
 
-- Full file management: search/filter, quick-download, enable/disable,
-  change expiry, delete
-- Site Identity & Appearance editor with a live header/share-card preview —
-  rebrand the whole site (name, tagline, meta tags, accent color,
-  light/dark default) without touching code
-- Limits, timers, and domain configuration, all live — no restart needed
-- Article CRUD per site, with an active toggle and live counts
-- Storage/file stats, recomputed from the database on every load
+![The dashboard in dark colours: uploads and downloads of the last 30 days, space in use, most downloaded files](docs/overview.webp)
 
-**Security & housekeeping**
+- A dashboard at an address only you know: figures, files, reports, articles, activity
+- Name, colour, limits, waiting times and domains are changed there while the site is running
+- An editor for the articles with a preview next to it
+- Expired files, old log entries and IP addresses are erased on their own
 
-- argon2 password hashing, rate-limited login with a generic failure
-  message, `httpOnly`/`secure`/`sameSite=lax` session cookie, CSRF on every
-  admin mutation
-- Rate limiting on upload, the flow, and the gate endpoints; a honeypot field
-  against naive upload bots
-- Per-request nonce-based Content-Security-Policy plus the standard hardening
-  headers; audit log for upload/download/login/delete
-- Self-cleaning storage: expired files, expired sessions, and orphaned disk
-  files are reclaimed automatically on a schedule (with a system-cron
-  fallback for anyone who'd rather not rely on the in-process scheduler)
+<details>
+<summary>The list of files</summary>
 
-**Design**
+![The list of files with search, filters, and buttons to copy the link, download, switch off and delete](docs/files.webp)
 
-- Modern, minimal UI — Tailwind v4 + CSS variables + `next-themes`, one
-  admin-configurable accent color, light/dark/system with no flash-of-wrong-theme
+</details>
 
-## Tech stack
+## Try it
 
-Next.js 16 (App Router, Turbopack) · TypeScript · Prisma 7 (SQLite via
-`better-sqlite3`) · Tailwind CSS v4 · iron-session · `jose` (JWT) · argon2 ·
-`rate-limiter-flexible` · `node-cron` · Zod · Vitest
-
-## Getting started
+You need Node.js 22.12 or newer.
 
 ```bash
+git clone https://github.com/Dulaj007/file-gateway.git
+cd file-gateway
 npm install
-cp .env.example .env.local   # fill in secrets — see below
-npx prisma migrate dev
-npm run db:seed              # creates the admin account
+cp .env.example .env.local
+```
+
+Fill in the first part of `.env.local`. For a try at home, set the domains to `main.localhost:3000`, `one.localhost:3000` and `two.localhost:3000`: browsers send these names to your own computer. Then:
+
+```bash
+npm run db:migrate
+npm run db:seed            # creates the account for the dashboard
+npm run db:seed-articles   # two sample articles for each blog
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). A health check is
-available at `/api/health`. The admin dashboard lives at
-`/{ADMIN_SECRET_PATH}/login` — never linked from any public page.
+Open <http://main.localhost:3000>. The dashboard is at `/<ADMIN_SECRET_PATH>/login`.
 
-### Environment
+## Put it on a server
 
-See [`.env.example`](./.env.example) for the full list. At minimum you need:
+Point the main domain and the two article domains at the server. Then choose one of the two ways.
 
-| Variable                                                                 | Purpose                                                               |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `DATABASE_URL`                                                           | SQLite file path                                                      |
-| `SESSION_SECRET` / `TOKEN_SECRET`                                        | generate with `openssl rand -base64 48`                               |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD`                                      | seeded once by `npm run db:seed`, then rotate from the dashboard      |
-| `UPLOAD_DIR`                                                             | where files are stored on disk                                        |
-| `MAIN_DOMAIN` / `ARTICLE1_DOMAIN` / `ARTICLE2_DOMAIN` / `DISPLAY_DOMAIN` | seed the initial routing config (all editable later in the dashboard) |
-| `ADMIN_SECRET_PATH`                                                      | the hidden admin path segment                                         |
+### With Docker
 
-Locally, `*.localhost` subdomains (e.g. `article1.localhost:3000`) resolve to
-loopback with no hosts-file changes, which is enough to exercise real
-host-based routing in a browser.
+```bash
+cp .env.example .env       # fill in the secrets, the account and the domains
+docker compose up -d --build
+docker compose exec app node_modules/.bin/tsx scripts/seed-articles.ts   # if you want the samples
+```
 
-## Scripts
+This starts the app and [Caddy](https://caddyserver.com), which gets the certificates. Caddy asks the app which domains belong to it, so a domain you enter in the dashboard later works without touching the server.
 
-| Command                           | Purpose                                   |
-| --------------------------------- | ----------------------------------------- |
-| `npm run dev` / `build` / `start` | Next.js dev / production build / serve    |
-| `npm run lint` / `typecheck`      | ESLint / `tsc --noEmit`                   |
-| `npm run format` / `format:check` | Prettier                                  |
-| `npm run test`                    | Vitest                                    |
-| `npm run db:seed`                 | create the admin account (idempotent)     |
-| `npm run db:seed-articles`        | seed a few sample article posts           |
-| `npm run cleanup`                 | run the housekeeping job once (see below) |
+### Without Docker
 
-## Self-cleaning storage
+```bash
+npm ci
+cp .env.example .env.local # fill it in
+npm run db:migrate && npm run db:seed && npm run build
+```
 
-`scripts/cleanup.ts` deletes files past their expiry (DB row + disk bytes),
-purges expired download sessions, and reclaims orphaned disk files with no
-matching database row (skipping anything written in the last 15 minutes, so
-it never touches a file an upload is still mid-write on). It runs two ways —
-use either, or both:
+[deploy/file-gateway.service](deploy/file-gateway.service) keeps it running with systemd, and the [Caddyfile](Caddyfile) works as it is with a Caddy on the same machine.
 
-1. **Built-in scheduler (default).** `src/instrumentation.ts` runs it via
-   `node-cron` every 15 minutes, plus once at startup. No setup needed.
-2. **System cron fallback**, if you'd rather schedule it externally:
-   ```cron
-   */15 * * * * cd /path/to/file-gateway && npm run cleanup >> /var/log/filegateway-cleanup.log 2>&1
-   ```
-   Running both is harmless — every deletion tolerates a concurrent
-   not-found.
+### Behind something else
 
-## Project status
+The app needs the original `Host` header and `X-Forwarded-For`, and the proxy must let large requests through (`client_max_body_size` in nginx). If more than one proxy stands in front of it, set `TRUSTED_PROXIES`. Otherwise all visitors share one address and one daily limit.
 
-Built phase by phase against [`file-gateway-SDD.md`](./file-gateway-SDD.md),
-the source-of-truth design document.
+### Backup
 
-Phases 0–9 of 11 are done: scaffold & design system, data model, public
-upload, the gateway flow, article sites with hidden gates, admin auth, full
-file management, site-wide settings/domains/articles, self-cleaning storage,
-and security hardening. **Phase 10 (deployment & ops — Caddy config, process
-management, backups, the final runbook) is the only phase remaining.**
+```bash
+npm run backup -- /mnt/backup/file-gateway
+```
+
+It can run while the site is in use. The folder then holds the last 14 states of the database and a copy of the uploads. Files that were deleted on the site are deleted from the copy as well. Once a night, as a cron job:
+
+```cron
+0 3 * * *  cd /srv/file-gateway && npm run --silent backup -- /mnt/backup/file-gateway
+0 3 * * *  cd /srv/file-gateway && docker compose exec -T app node_modules/.bin/tsx scripts/backup.ts
+```
+
+The second line is for Docker and writes to `/data/backups` in the volume. To restore, stop the app, put one of the `database-….db` files where `DATABASE_URL` points, copy `uploads` back, and start it again.
+
+### Update
+
+Make a backup, `git pull`, then `docker compose up -d --build`, or `npm ci && npm run db:migrate && npm run build` and a restart.
+
+Coming from version 1: the links you have shared stay valid. You have to sign in again, `SESSION_SECRET` and `TOKEN_SECRET` need at least 32 characters, and downloads that are under way during the update have to be started again.
+
+## Settings
+
+Everything in `.env` is explained in [.env.example](.env.example). The domains, the account and the path of the dashboard are only read when the app starts for the first time. After that, the dashboard is the place to change them.
+
+| Domain       | What it shows                                                              |
+| ------------ | -------------------------------------------------------------------------- |
+| Main         | Uploads, the start and the end of the way, the dashboard                   |
+| Article site | A blog with its own name. The ticket only shows up for someone on the way. |
+| Gateway      | Optional. Start and end of the way, in place of the main domain            |
+| Short links  | Optional. `go.example.com/abc123` leads to the file                        |
+
+An article site without a domain or without an article is skipped, and the overview of the dashboard tells you so.
+
+## How the way is protected
+
+The waiting time is checked by the server, not only shown by the page.
+
+1. The start page hands out a signed ticket with the time in it. It is refused if it comes back too early.
+2. Every stop gives out a token for the next one. It works once, for this file and this visit.
+3. The last stop gives out the link to the file. It can be used for six hours, but only from the address that asked for it, so a download can be resumed but not passed on.
+
+Uploads are checked by their content and not by their name, counted per visitor and day in one transaction with the free space, and always sent out as a download with a fixed type. The dashboard has CSRF protection, a limit on failed sign-ins, and a new password signs out every other device. The pages use a content policy without inline scripts.
+
+An IP address counts as personal data. It is erased after the time you set, and the privacy page of the site names that time.
+
+<details>
+<summary>Running an article or gateway site as a separate project</summary>
+
+Set its domain in the dashboard. Browsers on exactly these domains may then call the API of the main domain. All calls are `POST` with JSON.
+
+| Call                 | From    | Send                 | Get                                                                                |
+| -------------------- | ------- | -------------------- | ---------------------------------------------------------------------------------- |
+| `/api/flow/ticket`   | Gateway | `publicSlug`         | `ticket`, `timerSeconds`, `file`                                                   |
+| `/api/flow/start`    | Gateway | `publicSlug, ticket` | `nextUrl`                                                                          |
+| `/api/gate/check`    | Article | `token` (`g` in URL) | `show`, and if it is true: `timerSeconds`, `totalSeconds`, `step`, `steps`, `file` |
+| `/api/gate/continue` | Article | `token`              | `nextUrl`                                                                          |
+| `/api/flow/complete` | Gateway | `token` (`g` in URL) | `downloadUrl`                                                                      |
+
+An answer that says no has an `error` for the visitor. With status 425 it also has `waitSeconds`, and `restartUrl` leads back to the start.
+
+</details>
+
+## Working on it
+
+| Command                     | What it does                                                |
+| --------------------------- | ----------------------------------------------------------- |
+| `npm run dev`               | Development server                                          |
+| `npm test`                  | Tests, each file with a real database of its own            |
+| `npm run lint`, `typecheck` | ESLint, TypeScript                                          |
+| `npm run format`            | Prettier                                                    |
+| `npm run cleanup`           | Deletes what has expired. The app does it every 15 minutes. |
+| `npx prisma migrate dev`    | New migration after a change of the schema                  |
+
+```
+src/proxy.ts          which site a domain shows, content policy
+src/app/(main)        uploads, start and end of the way, legal pages
+src/app/(article)     the article sites
+src/app/[secret]      the dashboard and its API
+src/app/api           uploads, the way, the file itself
+src/lib               everything that does not draw: flow, uploads, storage, sessions
+prisma                database schema and migrations
+```
+
+GitHub Actions checks every pull request. It also builds the image, starts it behind Caddy, and sends a 24 MB file through the whole way ([tests/smoke.mjs](tests/smoke.mjs)).
+
+Built with Next.js 16, React 19, Prisma 7 on SQLite, Tailwind CSS 4 and Zod. The first plan of the project is in [file-gateway-SDD.md](file-gateway-SDD.md).
