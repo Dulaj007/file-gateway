@@ -1,23 +1,16 @@
-// Paces a stream of chunks to a target throughput using a simple
-// "expected time vs. actual time" schedule rather than a fixed per-chunk
-// delay — this self-corrects for chunk-size variance (a mix of large and
-// small chunks still averages out to the target rate) instead of drifting.
+// Spaces chunks out so that their average stays at the target rate. Every chunk
+// is given its place in time, right behind the one before it. A pause in the
+// transfer is not caught up on afterwards, and several streams can share one
+// throttle: they are then served in turn and stay within the rate together.
 export function createThrottle(bytesPerSecond: number) {
-  const startTime = Date.now();
-  let bytesSent = 0;
+  let nextFree = 0;
 
-  // `wait` is called after each chunk is handed off (written to disk, or
-  // pushed downstream) with that chunk's size — bytesPerSecond <= 0 means
-  // unlimited, so it's a no-op rather than a divide-by-zero.
   return async function wait(chunkLength: number): Promise<void> {
-    bytesSent += chunkLength;
-    if (bytesPerSecond <= 0) return;
-
-    const expectedMs = (bytesSent / bytesPerSecond) * 1000;
-    const actualMs = Date.now() - startTime;
-    const delay = expectedMs - actualMs;
-    if (delay > 0) {
-      await new Promise<void>((resolve) => setTimeout(resolve, delay));
-    }
+    if (bytesPerSecond <= 0) return; // unlimited
+    const now = Date.now();
+    nextFree = Math.max(now, nextFree) + (chunkLength / bytesPerSecond) * 1000;
+    await new Promise<void>((resolve) => setTimeout(resolve, nextFree - now));
   };
 }
+
+export type Throttle = ReturnType<typeof createThrottle>;

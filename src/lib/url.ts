@@ -1,23 +1,31 @@
-// Next.js's Request has no built-in "what's my public origin" concept —
-// self-hosted behind Caddy, x-forwarded-proto is the correct source (same
-// reasoning as getClientIp in ipusage.ts: no first-party replacement since
-// NextRequest.ip/geo were removed and their replacement is Vercel-only).
-export function inferProtocol(request: Request): string {
-  return (
-    request.headers.get("x-forwarded-proto") ??
-    (process.env.NODE_ENV === "production" ? "https" : "http")
-  );
+export type RequestSite = { protocol: string; host: string };
+
+// `request.url` holds the address the app listens on, not the one the visitor
+// typed. Behind a reverse proxy the latter is only found in the headers.
+export function siteFromHeaders(headers: Headers): RequestSite {
+  const forwarded = headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  const protocol =
+    forwarded === "http" || forwarded === "https"
+      ? forwarded
+      : process.env.NODE_ENV === "production"
+        ? "https"
+        : "http";
+  return { protocol, host: (headers.get("host") ?? "").toLowerCase() };
 }
 
-// The public gateway-start URL for a file: uses DISPLAY if configured, else
-// MAIN directly (SDD §8's displayLink). Used both by the upload response and
-// the admin files table's "copy link" action.
+// The link an uploader shares. On the display domain the slug alone is enough,
+// everywhere else the start page lives under /d/.
 export function buildDisplayLink(
-  request: Request,
+  site: RequestSite,
   settings: { displayDomain: string | null; mainDomain: string },
   publicSlug: string
 ): string {
-  const protocol = inferProtocol(request);
-  const domain = settings.displayDomain || settings.mainDomain;
-  return `${protocol}://${domain}/d/${publicSlug}`;
+  if (settings.displayDomain) return `${site.protocol}://${settings.displayDomain}/${publicSlug}`;
+  return `${site.protocol}://${settings.mainDomain || site.host}/d/${publicSlug}`;
+}
+
+// The other direction. Links made by earlier versions carry the /d/ on the
+// display domain too, so both forms are read.
+export function slugFromDisplayPath(path: string): string | null {
+  return /^\/(?:d\/)?([A-Za-z0-9_-]{6,64})\/?$/.exec(path)?.[1] ?? null;
 }

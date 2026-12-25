@@ -2,25 +2,23 @@ import { headers } from "next/headers";
 import { getSettings } from "@/lib/settings";
 import type { Setting } from "@/generated/prisma/client";
 
-export type SiteRole = "main" | "article1" | "article2" | "display" | "unknown";
+export type SiteRole = "main" | "article1" | "article2" | "middle" | "display" | "unknown";
 
-export function siteRoleForHost(host: string, settings: Setting): SiteRole {
-  // The `&&` guards matter: an unconfigured domain field defaults to "" (or
-  // null for displayDomain), and a request with no Host header falls back to
-  // "" too (see getCurrentSiteRole below) — without the guard, an empty
-  // field would incorrectly match an empty host.
-  if (host && host === settings.article1Domain) return "article1";
-  if (host && host === settings.article2Domain) return "article2";
-  if (host && settings.displayDomain && host === settings.displayDomain) return "display";
-  if (host && host === settings.mainDomain) return "main";
+// MAIN is checked first. If a domain is entered twice by mistake, the dashboard
+// where that can be corrected has to stay reachable.
+export function siteRoleForHost(rawHost: string, settings: Setting): SiteRole {
+  const host = rawHost.toLowerCase();
+  if (!host) return "unknown"; // must not match a domain that is not set up ("")
+  if (host === settings.mainDomain) return "main";
+  if (host === settings.article1Domain) return "article1";
+  if (host === settings.article2Domain) return "article2";
+  if (host === settings.middleDomain) return "middle";
+  if (host === settings.displayDomain) return "display";
   return "unknown";
 }
 
-// For use in Server Components/pages, where the current request's headers
-// are read via next/headers rather than a NextRequest object directly
-// (proxy.ts does its own host matching against the raw request).
+// For Server Components. proxy.ts matches against the raw request itself.
 export async function getCurrentSiteRole(): Promise<SiteRole> {
   const host = (await headers()).get("host") ?? "";
-  const settings = await getSettings();
-  return siteRoleForHost(host, settings);
+  return siteRoleForHost(host, await getSettings());
 }

@@ -6,6 +6,7 @@ const settings = {
   mainDomain: "main.example.com",
   article1Domain: "xyz.example.com",
   article2Domain: "rtx.example.com",
+  middleDomain: "wait.example.com",
   displayDomain: "links.example.com",
 } as Setting;
 
@@ -14,7 +15,14 @@ describe("siteRoleForHost", () => {
     expect(siteRoleForHost("main.example.com", settings)).toBe("main");
     expect(siteRoleForHost("xyz.example.com", settings)).toBe("article1");
     expect(siteRoleForHost("rtx.example.com", settings)).toBe("article2");
+    expect(siteRoleForHost("wait.example.com", settings)).toBe("middle");
     expect(siteRoleForHost("links.example.com", settings)).toBe("display");
+    expect(siteRoleForHost("MAIN.example.com", settings)).toBe("main");
+  });
+
+  it("keeps the dashboard reachable if the main domain was also entered elsewhere", () => {
+    const twice = { ...settings, article1Domain: "main.example.com" };
+    expect(siteRoleForHost("main.example.com", twice)).toBe("main");
   });
 
   it("returns unknown for an unrecognized host", () => {

@@ -4,7 +4,7 @@ import { requireAdminApi } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { serializeFile } from "@/lib/files";
 import { getSettings } from "@/lib/settings";
-import { buildDisplayLink } from "@/lib/url";
+import { buildDisplayLink, siteFromHeaders } from "@/lib/url";
 import type { Prisma } from "@/generated/prisma/client";
 
 const PAGE_SIZE = 20;
@@ -54,10 +54,11 @@ export async function GET(request: Request, context: RouteContext<"/[secret]/api
   ]);
 
   const settings = await getSettings();
+  const site = siteFromHeaders(request.headers);
   return NextResponse.json({
     files: files.map((file) => ({
       ...serializeFile(file),
-      displayLink: buildDisplayLink(request, settings, file.publicSlug),
+      displayLink: buildDisplayLink(site, settings, file.publicSlug),
     })),
     total,
     page,

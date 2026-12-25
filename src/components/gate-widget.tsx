@@ -9,7 +9,7 @@ type CheckState = "checking" | "hidden" | "visible";
 function GateWidgetInner() {
   const token = useSearchParams().get("g");
   const [state, setState] = useState<CheckState>(token ? "checking" : "hidden");
-  const [timerSeconds, setTimerSeconds] = useState(8);
+  const [timer, setTimer] = useState({ seconds: 0, total: 0 });
 
   useEffect(() => {
     if (!token) return;
@@ -21,10 +21,10 @@ function GateWidgetInner() {
       body: JSON.stringify({ token }),
     })
       .then((res) => res.json())
-      .then((json: { show?: boolean; timerSeconds?: number }) => {
+      .then((json: { show?: boolean; timerSeconds?: number; totalSeconds?: number }) => {
         if (cancelled) return;
         if (json.show) {
-          setTimerSeconds(json.timerSeconds ?? 8);
+          setTimer({ seconds: json.timerSeconds ?? 0, total: json.totalSeconds ?? 0 });
           setState("visible");
         } else {
           setState("hidden");
@@ -47,7 +47,8 @@ function GateWidgetInner() {
     <div className="mt-10 rounded-2xl border border-border bg-card p-8 text-center">
       <p className="mb-4 text-sm text-muted">Continue to your download</p>
       <FlowAction
-        seconds={timerSeconds}
+        seconds={timer.seconds}
+        totalSeconds={timer.total}
         label="Continue"
         endpoint="/api/gate/continue"
         body={{ token }}

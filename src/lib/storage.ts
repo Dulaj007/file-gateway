@@ -1,5 +1,5 @@
 import { createWriteStream } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { access, mkdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import type { Readable } from "node:stream";
@@ -22,6 +22,13 @@ export function resolveUploadDir(): string {
 
 export function getStoredFilePath(storedName: string): string {
   return path.join(resolveUploadDir(), storedName);
+}
+
+export async function storedFileExists(storedName: string): Promise<boolean> {
+  return access(getStoredFilePath(storedName)).then(
+    () => true,
+    () => false
+  );
 }
 
 export async function getStorageUsedBytes(): Promise<bigint> {

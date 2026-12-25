@@ -60,44 +60,38 @@ export async function proxy(request: NextRequest) {
     return withSecurityHeaders(NextResponse.next(nextInit), nonce);
   }
 
-  const host = request.headers.get("host") ?? "";
   const settings = await getSettings();
-  const role = siteRoleForHost(host, settings);
+  const role = siteRoleForHost(request.headers.get("host") ?? "", settings);
+  const show = (path: string) => {
+    const url = path === pathname ? undefined : new URL(path, request.url);
+    const response = url ? NextResponse.rewrite(url, nextInit) : NextResponse.next(nextInit);
+    return withSecurityHeaders(response, nonce);
+  };
 
   if (role === "display") {
-    // NextResponse.redirect() (and even a raw Response with a Location
-    // header) gets its Location silently relativized by Next's own proxy
-    // response handling when the target shares an apex with the request
-    // host (confirmed open upstream bug: vercel/next.js#75173/#44482) —
-    // display.*/main.* share "localhost:3000" here, and would share the
-    // real apex domain in most production setups too. Routing through an
-    // actual page's redirect() (next/navigation) sidesteps it, since that
-    // goes through Next's normal render pipeline instead of the proxy's.
-    const rewriteUrl = new URL("/display-redirect", request.url);
-    rewriteUrl.searchParams.set("path", pathname);
-    return withSecurityHeaders(NextResponse.rewrite(rewriteUrl, nextInit), nonce);
+    // The redirect is left to a page: Next shortens the Location header of a
+    // redirect from the proxy to a path if both hosts share a parent domain
+    // (vercel/next.js#75173), and the visitor would stay on the display domain.
+    const url = new URL("/display-redirect", request.url);
+    url.searchParams.set("path", pathname);
+    return withSecurityHeaders(NextResponse.rewrite(url, nextInit), nonce);
   }
 
-  const isArticlePath = pathname.startsWith("/article/");
-
-  if ((role === "article1" || role === "article2") && !isArticlePath) {
-    return withSecurityHeaders(
-      NextResponse.rewrite(new URL("/route-not-available", request.url), nextInit),
-      nonce
-    );
+  // An article site is a blog of its own: the list at "/", every post right
+  // below it. Nothing else of this app exists there.
+  if (role === "article1" || role === "article2") {
+    if (pathname === "/") return show("/article");
+    if (/^\/article\/[a-z0-9-]+$/.test(pathname)) return show(pathname);
+    if (/^\/[a-z0-9-]+$/.test(pathname)) return show(`/article${pathname}`);
+    return show("/route-not-available");
+  }
+  if (pathname === "/article" || pathname.startsWith("/article/")) {
+    return show("/route-not-available");
   }
 
-  if (role === "main" && isArticlePath) {
-    return withSecurityHeaders(
-      NextResponse.rewrite(new URL("/route-not-available", request.url), nextInit),
-      nonce
-    );
-  }
-
-  // role === "unknown" (e.g. a misconfigured/unexpected Host) falls through
-  // and is treated like MAIN — the safer default for a self-hosted deploy
-  // that should only ever receive traffic Caddy was told to forward.
-  return withSecurityHeaders(NextResponse.next(nextInit), nonce);
+  // An unknown host is treated like MAIN. It can only be one that the reverse
+  // proxy was told to forward, or the bare address during the first setup.
+  return show(pathname);
 }
 
 export const config = {

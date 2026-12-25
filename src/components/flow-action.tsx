@@ -1,33 +1,57 @@
 "use client";
 
-import { GateTimer } from "@/components/gate-timer";
+import { FlowError, GateTimer } from "@/components/gate-timer";
+
+type Answer = {
+  nextUrl?: string;
+  downloadUrl?: string;
+  error?: string;
+  waitSeconds?: number;
+  restartUrl?: string;
+};
 
 export function FlowAction({
   seconds,
+  totalSeconds,
   label,
   endpoint,
   body,
   redirectKey,
 }: {
   seconds: number;
+  totalSeconds?: number;
   label: string;
   endpoint: string;
   body: Record<string, string>;
   redirectKey: "nextUrl" | "downloadUrl";
 }) {
   async function onContinue() {
-    const res = await fetch(endpoint, {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    });
-    const json: Record<string, string> | null = await res.json().catch(() => null);
-    const redirectTo = json?.[redirectKey];
-    if (!res.ok || !redirectTo) {
-      throw new Error(json?.error || "Failed to continue.");
+    }).catch(() => null);
+    if (!response) throw new FlowError("No connection. Check your network and try again.");
+
+    const answer: Answer = await response.json().catch(() => ({}));
+    const target = answer[redirectKey];
+    if (!response.ok || !target) {
+      throw new FlowError(
+        answer.error ?? "Something went wrong. Please try again.",
+        answer.waitSeconds,
+        answer.restartUrl
+      );
     }
-    window.location.href = redirectTo;
+    window.location.href = target;
   }
 
-  return <GateTimer seconds={seconds} label={label} onContinue={onContinue} />;
+  return (
+    <GateTimer
+      seconds={seconds}
+      totalSeconds={totalSeconds ?? seconds}
+      label={label}
+      staysOnPage={redirectKey === "downloadUrl"}
+      onContinue={onContinue}
+    />
+  );
 }
