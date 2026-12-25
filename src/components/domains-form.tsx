@@ -1,197 +1,126 @@
 "use client";
 
-import { cloneElement, useEffect, useId, useState, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
-import { TriangleAlert } from "lucide-react";
-import { useCsrfToken } from "@/components/csrf-provider";
+import { TextField } from "@/components/form-fields";
+import { SaveBar } from "@/components/save-bar";
+import { Section } from "@/components/settings-form";
+import { useSettingsForm } from "@/hooks/use-settings-form";
 import type { SerializedSettings } from "@/lib/settings";
 
-type DomainFields = Pick<
-  SerializedSettings,
-  | "mainDomain"
-  | "article1Domain"
-  | "article2Domain"
-  | "middleDomain"
-  | "displayDomain"
-  | "adminSecretPath"
->;
-
-const label = "text-sm font-medium text-fg";
-const input =
-  "rounded-xl border border-border bg-bg px-4 py-2.5 text-sm text-fg outline-none focus-visible:border-accent";
-const field = "flex flex-col gap-1.5";
-const card = "rounded-2xl border border-border bg-card p-6";
-
-function Field({
-  label: text,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: ReactElement<{ id?: string }>;
-}) {
-  const id = useId();
+export function DomainsForm({ settings }: { settings: SerializedSettings }) {
   return (
-    <div className={className ?? field}>
-      <label htmlFor={id} className={label}>
-        {text}
-      </label>
-      {cloneElement(children, { id })}
+    <div className="flex flex-col gap-5">
+      <DomainSection settings={settings} />
+      <PathSection settings={settings} />
     </div>
   );
 }
 
-export function DomainsForm({ secret }: { secret: string }) {
+function DomainSection({ settings }: { settings: SerializedSettings }) {
+  const form = useSettingsForm(settings, [
+    "mainDomain",
+    "article1Domain",
+    "article1Name",
+    "article2Domain",
+    "article2Name",
+    "middleDomain",
+    "displayDomain",
+  ]);
+  const { values, errors, set } = form;
+
+  return (
+    <Section
+      title="Domains"
+      text="Which part of the site answers under which address. Each one has to point to this server first. You can paste a complete address."
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
+        <TextField
+          label="Main domain"
+          hint="Uploads, links and this dashboard."
+          className="sm:col-span-2 sm:max-w-[calc(50%-0.625rem)]"
+          value={values.mainDomain}
+          error={errors.mainDomain}
+          placeholder="files.example.com"
+          onChange={(value) => set("mainDomain", value)}
+        />
+        <TextField
+          label="Article site 1"
+          value={values.article1Domain}
+          error={errors.article1Domain}
+          placeholder="slow-hour.example"
+          onChange={(value) => set("article1Domain", value)}
+        />
+        <TextField
+          label="Name of article site 1"
+          value={values.article1Name}
+          error={errors.article1Name}
+          placeholder={values.article1Domain}
+          onChange={(value) => set("article1Name", value)}
+        />
+        <TextField
+          label="Article site 2"
+          value={values.article2Domain}
+          error={errors.article2Domain}
+          placeholder="second-shelf.example"
+          onChange={(value) => set("article2Domain", value)}
+        />
+        <TextField
+          label="Name of article site 2"
+          value={values.article2Name}
+          error={errors.article2Name}
+          placeholder={values.article2Domain}
+          onChange={(value) => set("article2Name", value)}
+        />
+        <TextField
+          label="Short links (optional)"
+          hint="Links are then shared as go.example.com/abc123."
+          value={values.displayDomain ?? ""}
+          error={errors.displayDomain}
+          placeholder="go.example.com"
+          onChange={(value) => set("displayDomain", value)}
+        />
+        <TextField
+          label="Gateway (optional)"
+          hint="Shows the start and the download page in place of the main domain."
+          value={values.middleDomain}
+          error={errors.middleDomain}
+          placeholder="wait.example.com"
+          onChange={(value) => set("middleDomain", value)}
+        />
+      </div>
+      <SaveBar form={form} />
+    </Section>
+  );
+}
+
+function PathSection({ settings }: { settings: SerializedSettings }) {
   const router = useRouter();
-  const csrfToken = useCsrfToken();
-  const [form, setForm] = useState<DomainFields | null>(null);
-  const [saved, setSaved] = useState<DomainFields | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const form = useSettingsForm(settings, ["adminSecretPath"]);
+  const { values, saved, errors, set } = form;
 
-  useEffect(() => {
-    let ignore = false;
-
-    async function fetchSettings() {
-      const res = await fetch(`/${secret}/api/settings`);
-      const json: { settings?: SerializedSettings } = await res.json().catch(() => ({}));
-      if (!ignore && json.settings) {
-        setForm(json.settings);
-        setSaved(json.settings);
-      }
-    }
-
-    fetchSettings();
-    return () => {
-      ignore = true;
-    };
-  }, [secret]);
-
-  if (!form || !saved) {
-    return <div className={card}>Loading domains…</div>;
-  }
-
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
-  const secretPathChanged = form.adminSecretPath !== saved.adminSecretPath;
-
-  function set<K extends keyof DomainFields>(key: K, value: DomainFields[K]) {
-    setForm((f) => (f ? { ...f, [key]: value } : f));
-  }
-
-  async function handleSave() {
-    if (!form) return;
-    setPending(true);
-    setError(null);
-    const res = await fetch(`/${secret}/api/settings`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken },
-      body: JSON.stringify(form),
-    });
-    const json: { error?: string; settings?: SerializedSettings } = await res
-      .json()
-      .catch(() => ({}));
-    setPending(false);
-    if (!res.ok || !json.settings) {
-      setError(json.error || "Couldn't save. Please try again.");
-      return;
-    }
-    setSaved(json.settings);
-    setSavedAt(Date.now());
-
-    // The secret path IS the login URL segment — the current URL 404s the
-    // instant it no longer matches Setting.adminSecretPath, so follow the
-    // change immediately rather than leaving the admin on a dead link.
-    if (json.settings.adminSecretPath !== secret) {
-      router.push(`/${json.settings.adminSecretPath}/dashboard/domains`);
-      router.refresh();
+  async function save() {
+    const before = saved.adminSecretPath;
+    const next = await form.save();
+    // The dashboard has moved, the address in the browser leads nowhere now.
+    if (next && next.adminSecretPath !== before) {
+      router.replace(`/${next.adminSecretPath}/dashboard/domains`);
     }
   }
 
   return (
-    <section className={card}>
-      <h2 className="mb-1 text-lg font-semibold text-fg">Domains</h2>
-      <p className="mb-6 text-sm text-muted">
-        Which host each part of the flow answers on, and the admin login path.
-      </p>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Main domain">
-          <input
-            className={input}
-            value={form.mainDomain}
-            onChange={(e) => set("mainDomain", e.target.value)}
-            placeholder="example.com"
-          />
-        </Field>
-        <Field label="Article 1 domain">
-          <input
-            className={input}
-            value={form.article1Domain}
-            onChange={(e) => set("article1Domain", e.target.value)}
-            placeholder="blog-one.example"
-          />
-        </Field>
-        <Field label="Article 2 domain">
-          <input
-            className={input}
-            value={form.article2Domain}
-            onChange={(e) => set("article2Domain", e.target.value)}
-            placeholder="blog-two.example"
-          />
-        </Field>
-        <Field label="Middle domain (optional)">
-          <input
-            className={input}
-            value={form.middleDomain}
-            onChange={(e) => set("middleDomain", e.target.value)}
-            placeholder="Hosts start + final pages; blank falls back to main domain"
-          />
-        </Field>
-        <Field label="Display domain (optional)">
-          <input
-            className={input}
-            value={form.displayDomain ?? ""}
-            onChange={(e) => set("displayDomain", e.target.value || null)}
-            placeholder="Shown in generated links, defaults to main domain"
-          />
-        </Field>
-        <Field label="Admin secret path" className={`${field} sm:col-span-2`}>
-          <input
-            className={input}
-            value={form.adminSecretPath}
-            onChange={(e) => set("adminSecretPath", e.target.value)}
-          />
-        </Field>
-        {secretPathChanged && (
-          <p className="-mt-2 flex items-start gap-2 text-sm text-amber-500 sm:col-span-2">
-            <TriangleAlert size={16} className="mt-0.5 shrink-0" />
-            This is your login URL. Saving will move the dashboard to
-            <code className="mx-1 rounded bg-bg px-1.5 py-0.5 text-xs">
-              /{form.adminSecretPath}/dashboard
-            </code>
-            and you&rsquo;ll be redirected there automatically.
-          </p>
-        )}
-      </div>
-
-      <div className="mt-6 flex items-center gap-3">
-        <button
-          type="button"
-          disabled={!dirty || pending}
-          onClick={handleSave}
-          className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Saving…" : "Save changes"}
-        </button>
-        {!dirty && savedAt && <span className="text-sm text-muted">Saved</span>}
-        {error && (
-          <span className="text-sm text-red-500" role="alert">
-            {error}
-          </span>
-        )}
-      </div>
-    </section>
+    <Section
+      title="Address of this dashboard"
+      text="It is not linked anywhere. Anyone who opens another address gets the same page as for any address that does not exist."
+    >
+      <TextField
+        label="Path"
+        className="sm:max-w-sm"
+        hint={`You sign in at /${values.adminSecretPath}/login. Save the new address before you leave.`}
+        value={values.adminSecretPath}
+        error={errors.adminSecretPath}
+        onChange={(value) => set("adminSecretPath", value)}
+      />
+      <SaveBar form={{ ...form, save }} />
+    </Section>
   );
 }

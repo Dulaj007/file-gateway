@@ -110,6 +110,23 @@ model AdminUser {
   createdAt      DateTime @default(now())
 }
 
+// A visitor's notice about a file. Name and link are copied, so the entry can still
+// be understood after the file is gone.
+model Report {
+  id         String    @id @default(cuid())
+  fileId     String
+  fileName   String
+  publicSlug String
+  reason     String // copyright | illegal | malware | private | other
+  details    String
+  contact    String    @default("")
+  ip         String
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([resolvedAt, createdAt])
+}
+
 model AuditLog {
   id        String   @id @default(cuid())
   action    String // upload | download | admin_login | delete | ...

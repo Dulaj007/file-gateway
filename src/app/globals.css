@@ -44,7 +44,6 @@
   --color-good: var(--good);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
-  --color-accent-foreground: var(--accent-ink);
   --color-accent-text: var(--accent-text);
   --font-sans: var(--font-archivo), system-ui, sans-serif;
   --font-serif: var(--font-literata), Georgia, serif;
@@ -211,6 +210,14 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--card);
+  }
+
+  .page-title {
+    margin-bottom: 1.5rem;
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.2;
+    font-stretch: 112%;
   }
 
   /* Running text of the legal pages and the articles. */

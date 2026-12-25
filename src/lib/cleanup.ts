@@ -100,6 +100,11 @@ async function eraseOldAddresses(now: Date): Promise<number> {
     where: { createdAt: { lt: limit }, NOT: { uploaderIp: "" } },
     data: { uploaderIp: "" },
   });
+  await db.report.deleteMany({ where: { createdAt: { lt: limit }, NOT: { resolvedAt: null } } });
+  await db.report.updateMany({
+    where: { createdAt: { lt: limit }, NOT: { ip: "" } },
+    data: { ip: "" },
+  });
   const { count } = await db.auditLog.deleteMany({ where: { createdAt: { lt: limit } } });
   return count;
 }

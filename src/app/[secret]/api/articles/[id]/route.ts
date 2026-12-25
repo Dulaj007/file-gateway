@@ -1,64 +1,41 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { articleErrors, articleSchema } from "@/lib/article-schema";
 import { requireAdminApi } from "@/lib/auth";
 import { db } from "@/lib/db";
 
-const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+type Context = RouteContext<"/[secret]/api/articles/[id]">;
 
-const updateSchema = z.object({
-  siteKey: z.enum(["article1", "article2"]).optional(),
-  slug: z
-    .string()
-    .min(1)
-    .regex(SLUG_RE, "Lowercase letters, numbers, and hyphens only.")
-    .optional(),
-  title: z.string().trim().min(1).optional(),
-  body: z.string().min(1).optional(),
-  active: z.boolean().optional(),
-});
+// Takes the whole article or a part of it, such as only `active`.
+const changeSchema = articleSchema.omit({ siteKey: true }).partial();
 
-export async function PATCH(
-  request: Request,
-  context: RouteContext<"/[secret]/api/articles/[id]">
-) {
+export async function PATCH(request: Request, context: Context) {
   const { secret, id } = await context.params;
   const guard = await requireAdminApi(secret, request, true);
   if (!guard.ok) return guard.response;
 
-  const json = await request.json().catch(() => null);
-  const parsed = updateSchema.safeParse(json);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid article.", issues: parsed.error.issues },
-      { status: 400 }
-    );
-  }
+  const parsed = changeSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json(articleErrors(parsed.error), { status: 400 });
 
-  const article = await db.articlePage
-    .update({ where: { id }, data: parsed.data })
-    .catch(() => null);
-  if (!article) {
-    return NextResponse.json(
-      { error: "Article not found, or that slug is already used on this site." },
-      { status: 404 }
-    );
-  }
+  const article = await db.articlePage.findUnique({ where: { id } });
+  if (!article) return NextResponse.json({ error: "Article not found." }, { status: 404 });
 
-  return NextResponse.json({ article });
+  const { slug } = parsed.data;
+  const twin = slug && { siteKey: article.siteKey, slug, NOT: { id } };
+  if (twin && (await db.articlePage.findFirst({ where: twin }))) {
+    const error = "Another article of this site has this address.";
+    return NextResponse.json({ error, fields: { slug: error } }, { status: 409 });
+  }
+  return NextResponse.json({
+    article: await db.articlePage.update({ where: { id }, data: parsed.data }),
+  });
 }
 
-export async function DELETE(
-  request: Request,
-  context: RouteContext<"/[secret]/api/articles/[id]">
-) {
+export async function DELETE(request: Request, context: Context) {
   const { secret, id } = await context.params;
   const guard = await requireAdminApi(secret, request, true);
   if (!guard.ok) return guard.response;
 
-  const deleted = await db.articlePage.delete({ where: { id } }).catch(() => null);
-  if (!deleted) {
-    return NextResponse.json({ error: "Article not found." }, { status: 404 });
-  }
-
+  const { count } = await db.articlePage.deleteMany({ where: { id } });
+  if (count === 0) return NextResponse.json({ error: "Article not found." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

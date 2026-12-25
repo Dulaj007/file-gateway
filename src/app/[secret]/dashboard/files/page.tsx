@@ -1,14 +1,19 @@
-import { FilesTable } from "@/components/files-table";
+import type { Metadata } from "next";
+import { FilesManager } from "@/components/files-manager";
 import { requireAdminPage } from "@/lib/auth";
 
-export default async function FilesPage({ params }: PageProps<"/[secret]/dashboard/files">) {
-  const { secret } = await params;
-  await requireAdminPage(secret);
+export const metadata: Metadata = { title: "Files" };
 
+export default async function FilesPage({
+  params,
+  searchParams,
+}: PageProps<"/[secret]/dashboard/files">) {
+  await requireAdminPage((await params).secret);
+  const { query } = await searchParams;
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-fg">Files</h1>
-      <FilesTable secret={secret} />
-    </div>
+    <>
+      <h1 className="page-title">Files</h1>
+      <FilesManager initialQuery={typeof query === "string" ? query : ""} />
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ProsePage } from "@/components/prose-page";
 import { contactEmail } from "@/lib/contact";
 import { getSettings } from "@/lib/settings";
@@ -19,8 +20,8 @@ export default async function ContactPage() {
         <a href={`mailto:${email}`}>{email}</a>
       </p>
       <p>
-        If it is about a file, add its link or the number of its ticket. Then it can be found right
-        away.
+        If it is about a file that should not be here, the quickest way is to{" "}
+        <Link href="/report">report it</Link>. In a mail, add its link or the number of its ticket.
       </p>
     </ProsePage>
   );

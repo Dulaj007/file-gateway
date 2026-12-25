@@ -21,10 +21,17 @@ export default async function PrivacyPage() {
         Your IP address, so that a download can be resumed by you and by nobody else, and an entry
         in the log of this site.
       </p>
+      <h2>When you report a file</h2>
+      <p>
+        What you write, the address for an answer if you give one, and your IP address. Only the
+        operator of the site can read it. The person who uploaded the file is not told who reported
+        it.
+      </p>
       <h2>How long it is kept</h2>
       <p>
         A file is deleted when its time is up, or earlier if you or the operator of the site delete
-        it. IP addresses and log entries are erased after {settings.logRetentionDays} days.
+        it. IP addresses, log entries and dealt-with reports are erased after{" "}
+        {settings.logRetentionDays} days.
       </p>
       <h2>What stays in your browser</h2>
       <p>

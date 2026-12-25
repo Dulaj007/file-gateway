@@ -4,6 +4,7 @@ const LINKS = [
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/dmca", label: "Copyright" },
+  { href: "/report", label: "Report a file" },
   { href: "/contact", label: "Contact" },
 ];
 

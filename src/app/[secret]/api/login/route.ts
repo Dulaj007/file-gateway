@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getClientIp } from "@/lib/ipusage";
 import { verifyPassword } from "@/lib/password";
 import { checkRateLimit, createRateLimiter } from "@/lib/ratelimit";
+import { readJson } from "@/lib/read-json";
 import { getSettings } from "@/lib/settings";
 
 const bodySchema = z.object({
@@ -34,7 +35,7 @@ export async function POST(request: Request, context: RouteContext<"/[secret]/ap
     );
   }
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await readJson(request));
   const { username = "", password = "" } = parsed.data ?? {};
   const admin = await db.adminUser.findUnique({ where: { username } });
   if (!(await verifyPassword(admin?.passwordHash, password)) || !admin) {

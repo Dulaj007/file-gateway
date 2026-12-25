@@ -24,8 +24,9 @@ export default async function DmcaPage() {
       </p>
       <h2>How to submit a notice</h2>
       <p>
-        Send your notice via the address on the <Link href="/contact">contact page</Link>. Valid
-        notices are acted on promptly; the file in question will be disabled or removed.
+        Use the form to <Link href="/report">report a file</Link>, or write to the address on the{" "}
+        <Link href="/contact">contact page</Link>. Valid notices are acted on promptly; the file in
+        question will be disabled or removed.
       </p>
       <h2>Counter-notices</h2>
       <p>

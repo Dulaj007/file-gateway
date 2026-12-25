@@ -6,14 +6,16 @@ import { db } from "@/lib/db";
 import { deleteFile } from "@/lib/delete-file";
 import { serializeFile } from "@/lib/files";
 import { getClientIp } from "@/lib/ipusage";
-import type { Prisma } from "@/generated/prisma/client";
+import { resolveReports } from "@/lib/reports";
 
 const bodySchema = z.object({
   downloadEnabled: z.boolean().optional(),
-  // ISO date string, or null for "never" — the admin UI resolves a preset
-  // (1d/7d/30d/custom) to an actual date client-side before sending it,
-  // reusing the same lib/expiry.ts math the upload route uses server-side.
-  expiresAt: z.string().datetime().nullable().optional(),
+  // Null keeps the file until someone deletes it.
+  expiresAt: z.iso
+    .datetime()
+    .refine((date) => new Date(date) > new Date(), "Pick a day in the future.")
+    .nullable()
+    .optional(),
 });
 
 export async function PATCH(request: Request, context: RouteContext<"/[secret]/api/files/[id]">) {
@@ -21,21 +23,12 @@ export async function PATCH(request: Request, context: RouteContext<"/[secret]/a
   const guard = await requireAdminApi(secret, request, true);
   if (!guard.ok) return guard.response;
 
-  const json = await request.json().catch(() => null);
-  const parsed = bodySchema.safeParse(json);
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
 
-  const data: Prisma.FileItemUpdateInput = {};
-  if (parsed.data.downloadEnabled !== undefined) {
-    data.downloadEnabled = parsed.data.downloadEnabled;
-  }
-  if (parsed.data.expiresAt !== undefined) {
-    data.expiresAt = parsed.data.expiresAt === null ? null : new Date(parsed.data.expiresAt);
-  }
-
-  const file = await db.fileItem.update({ where: { id }, data }).catch(() => null);
+  const file = await db.fileItem.update({ where: { id }, data: parsed.data }).catch(() => null);
   if (!file) {
     return NextResponse.json({ error: "File not found." }, { status: 404 });
   }
@@ -54,6 +47,7 @@ export async function DELETE(request: Request, context: RouteContext<"/[secret]/
   }
 
   await deleteFile(file);
+  await resolveReports(id);
   await logAudit("delete", file.originalName, getClientIp(request));
 
   return NextResponse.json({ ok: true });

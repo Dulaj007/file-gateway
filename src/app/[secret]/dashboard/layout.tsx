@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
+import { AdminProvider } from "@/components/admin-context";
+import { AdminNav } from "@/components/admin-nav";
 import { requireAdminPage } from "@/lib/auth";
-import { CsrfProvider } from "@/components/csrf-provider";
-import { DashboardSidebar } from "@/components/dashboard-sidebar";
+import { db } from "@/lib/db";
+
+export const metadata: Metadata = {
+  title: { default: "Dashboard", template: "%s · Dashboard" },
+};
 
 export default async function DashboardLayout({
   children,
@@ -8,13 +14,16 @@ export default async function DashboardLayout({
 }: LayoutProps<"/[secret]/dashboard">) {
   const { secret } = await params;
   const { settings, csrfToken } = await requireAdminPage(secret);
+  const openReports = await db.report.count({ where: { resolvedAt: null } });
 
   return (
-    <CsrfProvider token={csrfToken}>
-      <div className="flex min-h-full flex-1">
-        <DashboardSidebar secret={secret} siteName={settings.siteName} />
-        <main className="flex-1 overflow-x-auto p-8">{children}</main>
+    <AdminProvider secret={secret} csrfToken={csrfToken}>
+      <div className="flex flex-1 flex-col lg:flex-row">
+        <AdminNav siteName={settings.siteName} openReports={openReports} />
+        <main className="min-w-0 flex-1 px-4 py-7 sm:px-8 lg:py-9">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
       </div>
-    </CsrfProvider>
+    </AdminProvider>
   );
 }

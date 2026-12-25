@@ -1,14 +1,16 @@
+import type { Metadata } from "next";
 import { DomainsForm } from "@/components/domains-form";
 import { requireAdminPage } from "@/lib/auth";
+import { serializeSettings } from "@/lib/settings";
+
+export const metadata: Metadata = { title: "Domains" };
 
 export default async function DomainsPage({ params }: PageProps<"/[secret]/dashboard/domains">) {
-  const { secret } = await params;
-  await requireAdminPage(secret);
-
+  const { settings } = await requireAdminPage((await params).secret);
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-fg">Domains</h1>
-      <DomainsForm secret={secret} />
-    </div>
+    <>
+      <h1 className="page-title">Domains</h1>
+      <DomainsForm settings={serializeSettings(settings)} />
+    </>
   );
 }
