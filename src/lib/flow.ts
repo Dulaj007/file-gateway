@@ -57,6 +57,20 @@ export async function findDownloadableFile(
   return (await storedFileExists(file.storedName)) ? file : null;
 }
 
+// The start of the link serves as the number of the ticket. The dashboard finds a
+// file by it, for example when someone writes in about "ticket boUx5b".
+export const ticketCode = (file: FileItem) => file.publicSlug.slice(0, 6);
+
+// What a visitor on the way to the file may know about it.
+export function describeFile(file: FileItem) {
+  return {
+    code: ticketCode(file),
+    name: file.originalName,
+    sizeBytes: Number(file.sizeBytes),
+    category: file.category,
+  };
+}
+
 // ---- Stops and timers
 
 export function stopsOf(session: Pick<DownloadSession, "stops">): Stop[] {
@@ -114,7 +128,7 @@ async function stopUrl(
 
 // ---- The steps
 
-export type Ticket = { ticket: string; seconds: number; file: FileItem };
+export type Ticket = { ticket: string; seconds: number; steps: number; file: FileItem };
 
 // Called when a start page opens, before anything is counted or stored.
 export async function openTicket(publicSlug: string): Promise<Ticket | null> {
@@ -122,7 +136,8 @@ export async function openTicket(publicSlug: string): Promise<Ticket | null> {
   if (!file) return null;
   const settings = await getSettings();
   const ticket = await signStartTicket({ slug: publicSlug, at: Date.now() });
-  return { ticket, seconds: settings.timerStartSeconds, file };
+  const steps = (await readyArticleSites(settings)).length + 2; // this page and the last one
+  return { ticket, seconds: settings.timerStartSeconds, steps, file };
 }
 
 export async function startSession(

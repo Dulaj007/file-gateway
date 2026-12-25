@@ -95,5 +95,5 @@ export const config = {
   // API routes work the same on every domain and need no page policy. For uploads
   // it is essential that they stay out: Next.js keeps a copy of every request body
   // that passes through the proxy, and cuts it off after 10 MB.
-  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };

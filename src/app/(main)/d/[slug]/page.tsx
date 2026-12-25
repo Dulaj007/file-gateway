@@ -1,13 +1,27 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { DeadLink } from "@/components/dead-link";
 import { FlowAction } from "@/components/flow-action";
-import { GatewayCard } from "@/components/gateway-card";
-import { openTicket } from "@/lib/flow";
+import { FlowTicket } from "@/components/flow-ticket";
+import { findDownloadableFile, openTicket, ticketCode } from "@/lib/flow";
+import { formatBytes, formatDate } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { siteFromHeaders } from "@/lib/url";
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+// What a chat shows when the link is pasted. Search engines should not list it.
+export async function generateMetadata({ params }: PageProps<"/d/[slug]">): Promise<Metadata> {
+  const file = await findDownloadableFile({ publicSlug: (await params).slug });
+  const robots = { index: false, follow: false };
+  if (!file) return { title: "Link not found", robots };
+  const description = `${formatBytes(Number(file.sizeBytes))}, ready to download.`;
+  return {
+    title: file.originalName,
+    description,
+    robots,
+    openGraph: { title: file.originalName, description },
+  };
+}
 
 export default async function StartPage({ params }: PageProps<"/d/[slug]">) {
   const { slug } = await params;
@@ -22,25 +36,33 @@ export default async function StartPage({ params }: PageProps<"/d/[slug]">) {
   }
 
   const opened = await openTicket(slug);
-  if (!opened) {
-    return (
-      <GatewayCard>
-        <p className="text-fg">This link is invalid or has expired.</p>
-      </GatewayCard>
-    );
-  }
+  if (!opened) return <DeadLink />;
 
+  const { file, steps, seconds, ticket } = opened;
   return (
-    <GatewayCard>
-      <p className="text-sm text-muted">You&apos;re about to download</p>
-      <h1 className="break-all text-lg font-semibold text-fg">{opened.file.originalName}</h1>
-      <FlowAction
-        seconds={opened.seconds}
-        label="Continue"
-        endpoint="/api/flow/start"
-        body={{ publicSlug: slug, ticket: opened.ticket }}
-        redirectKey="nextUrl"
-      />
-    </GatewayCard>
+    <div className="flex flex-1 flex-col items-center px-5 pt-8 pb-16 sm:pt-16">
+      <FlowTicket
+        code={ticketCode(file)}
+        fileName={file.originalName}
+        sizeBytes={Number(file.sizeBytes)}
+        category={file.category}
+        step={1}
+        steps={steps}
+      >
+        <FlowAction
+          seconds={seconds}
+          label="Continue"
+          endpoint="/api/flow/start"
+          body={{ publicSlug: slug, ticket }}
+          redirectKey="nextUrl"
+        />
+      </FlowTicket>
+      <p className="mt-8 max-w-md text-center text-sm leading-relaxed text-balance text-muted">
+        {steps > 2
+          ? `The way to the file leads over ${steps === 3 ? "one article" : "two articles"}.`
+          : "The file is on the next page."}
+        {file.expiresAt && ` The file is kept until ${formatDate(file.expiresAt)}.`}
+      </p>
+    </div>
   );
 }

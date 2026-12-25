@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { openTicket } from "@/lib/flow";
+import { describeFile, openTicket } from "@/lib/flow";
 import { flowRoute, gatewayDomains } from "@/lib/flow-route";
 
 // For a gateway site that runs elsewhere. It asks for a ticket when its start
@@ -19,7 +19,7 @@ export const { OPTIONS, POST } = flowRoute({
     return NextResponse.json({
       ticket,
       timerSeconds: seconds,
-      file: { name: file.originalName, sizeBytes: Number(file.sizeBytes), category: file.category },
+      file: describeFile(file),
     });
   },
 });

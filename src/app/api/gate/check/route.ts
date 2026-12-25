@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { peekSession, remainingSeconds, stopsOf } from "@/lib/flow";
+import { describeFile, peekSession, remainingSeconds, stopsOf } from "@/lib/flow";
 import { articleDomains, flowRoute } from "@/lib/flow-route";
 
 // Tells an article page whether its reader is on the way to a file. Anything
@@ -22,7 +22,7 @@ export const { OPTIONS, POST } = flowRoute({
       totalSeconds: seconds,
       step: peek.session.currentStep,
       steps: stopsOf(peek.session).length + 1,
-      fileName: peek.file.originalName,
+      file: describeFile(peek.file),
     });
   },
 });

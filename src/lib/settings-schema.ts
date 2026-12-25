@@ -48,6 +48,8 @@ export const settingsSchema = z
       .string()
       .regex(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i, "Enter a color such as #1f7a5c."),
 
+    contactEmail: z.union([z.literal(""), z.email()], "Enter an e-mail address."),
+
     storageCapBytes: bytes,
     imageMaxBytes: bytes,
     videoMaxBytes: bytes,
@@ -66,6 +68,8 @@ export const settingsSchema = z
     article1Domain: host,
     article2Domain: host,
     middleDomain: host,
+    article1Name: text(60),
+    article2Name: text(60),
     displayDomain: host.nullable().transform((value) => value || null),
     adminSecretPath: z
       .string()

@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ProsePage } from "@/components/prose-page";
 import { getSettings } from "@/lib/settings";
 
-export const metadata: Metadata = { title: "DMCA Policy" };
+export const metadata: Metadata = { title: "Copyright" };
 
 export default async function DmcaPage() {
   const settings = await getSettings();
 
   return (
-    <ProsePage title="DMCA Policy">
+    <ProsePage title="Copyright (DMCA)">
       <p>
         {settings.siteName} responds to notices of alleged copyright infringement that comply with
         the U.S. Digital Millennium Copyright Act (&ldquo;DMCA&rdquo;). If you believe content
@@ -23,8 +24,8 @@ export default async function DmcaPage() {
       </p>
       <h2>How to submit a notice</h2>
       <p>
-        Send your notice via the contact details on the <strong>Contact</strong> page. Valid notices
-        are acted on promptly; the file in question will be disabled or removed.
+        Send your notice via the address on the <Link href="/contact">contact page</Link>. Valid
+        notices are acted on promptly; the file in question will be disabled or removed.
       </p>
       <h2>Counter-notices</h2>
       <p>

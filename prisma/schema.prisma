@@ -19,7 +19,8 @@ model Setting {
   ogImageUrl      String @default("") // social share image (absolute URL)
   faviconUrl      String @default("") // optional custom favicon
   themeDefault    String @default("system") // light | dark | system
-  accentColor     String @default("#6366f1") // primary accent used across the UI
+  accentColor     String @default("#ffc42e") // the paper of the tickets
+  contactEmail    String @default("") // shown on the contact page; falls back to contact@mainDomain
 
   // --- Storage & limits ---
   storageCapBytes     BigInt  @default(32212254720) // 30 GiB
@@ -40,6 +41,8 @@ model Setting {
   article2Domain      String  @default("")
   middleDomain        String  @default("") // hosts the start + final gateway pages (e.g. upTimer)
   displayDomain       String? // optional pretty-link domain
+  article1Name        String  @default("") // name of the blog on article1Domain
+  article2Name        String  @default("")
   adminSecretPath     String  @default("admin") // set at deploy
 
   updatedAt DateTime @updatedAt

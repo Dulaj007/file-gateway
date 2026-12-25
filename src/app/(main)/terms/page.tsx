@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { ProsePage } from "@/components/prose-page";
 import { getSettings } from "@/lib/settings";
 
-export const metadata: Metadata = { title: "Terms of Service" };
+export const metadata: Metadata = { title: "Terms" };
 
 export default async function TermsPage() {
   const settings = await getSettings();
 
   return (
-    <ProsePage title="Terms of Service">
+    <ProsePage title="Terms">
       <p>
         By uploading to or downloading from {settings.siteName}, you agree to the following terms.
       </p>

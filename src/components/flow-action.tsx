@@ -50,7 +50,7 @@ export function FlowAction({
       seconds={seconds}
       totalSeconds={totalSeconds ?? seconds}
       label={label}
-      staysOnPage={redirectKey === "downloadUrl"}
+      isDownload={redirectKey === "downloadUrl"}
       onContinue={onContinue}
     />
   );
