@@ -1,90 +1,101 @@
+import { timingSafeEqual } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
-import { getIronSession, type IronSession, type SessionOptions } from "iron-session";
+import { notFound, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
-import { randomSlug } from "@/lib/slug";
+import { getIronSession, type IronSession, type SessionOptions } from "iron-session";
+import { db } from "@/lib/db";
+import { readSecret } from "@/lib/env";
 import { getSettings } from "@/lib/settings";
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing required env var: ${name}`);
-  return value;
-}
+import { randomSlug } from "@/lib/slug";
+import type { AdminUser } from "@/generated/prisma/client";
 
 export type AdminSessionData = {
-  isAdmin: boolean;
   username: string;
+  /** AdminUser.sessionVersion when this session began. */
+  version: number;
   csrfToken: string;
 };
+type Session = IronSession<AdminSessionData>;
 
-const sessionOptions: SessionOptions = {
+const sessionOptions = (): SessionOptions => ({
   cookieName: "fg_admin_session",
-  password: requireEnv("SESSION_SECRET"),
-  ttl: 60 * 60 * 24 * 7, // 7 days
+  password: readSecret("SESSION_SECRET"),
+  ttl: 60 * 60 * 24 * 7,
   cookieOptions: {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
   },
-};
+});
 
-// Works from both Server Components (read-only — never call save()/destroy()
-// there, Next disallows writing cookies outside Route Handlers/Server
-// Actions) and Route Handlers (where save()/destroy() are fine).
-export async function getSession(): Promise<IronSession<AdminSessionData>> {
-  return getIronSession<AdminSessionData>(await cookies(), sessionOptions);
+// Next.js only allows a cookie to be written in a route handler. A page may read
+// the session but must not call save() or destroy().
+export async function getSession(): Promise<Session> {
+  return getIronSession<AdminSessionData>(await cookies(), sessionOptions());
 }
 
-export async function createAdminSession(username: string): Promise<IronSession<AdminSessionData>> {
+export async function createAdminSession(admin: AdminUser): Promise<Session> {
   const session = await getSession();
-  session.isAdmin = true;
-  session.username = username;
+  session.username = admin.username;
+  session.version = admin.sessionVersion;
   session.csrfToken = randomSlug(24);
   await session.save();
   return session;
 }
 
-// Double-submit-style CSRF check for admin mutations: the token minted at
-// login and stored server-side in the session must match what the client
-// sends back in a header. A forged cross-site request can ride the session
-// cookie automatically, but it cannot know this value.
-export function verifyCsrf(
-  session: IronSession<AdminSessionData>,
-  headerToken: string | null
-): boolean {
-  return Boolean(session.csrfToken) && headerToken === session.csrfToken;
+type SignedIn = { admin: AdminUser; session: Session; csrfToken: string };
+
+// The cookie is sealed, but it stays valid for a week. Comparing it with the
+// account makes a new password end every other session at once.
+export const getSignedIn = cache(async (): Promise<SignedIn | null> => {
+  const session = await getSession();
+  if (!session.username || !session.csrfToken) return null;
+  const admin = await db.adminUser.findUnique({ where: { username: session.username } });
+  if (!admin || admin.sessionVersion !== session.version) return null;
+  return { admin, session, csrfToken: session.csrfToken };
+});
+
+// A request forged by another site carries the cookie, but it cannot know the
+// token that belongs to it.
+export function verifyCsrf(session: Session, header: string | null): boolean {
+  const [expected, given] = [Buffer.from(session.csrfToken ?? ""), Buffer.from(header ?? "")];
+  return (
+    expected.length > 0 && expected.length === given.length && timingSafeEqual(expected, given)
+  );
 }
 
-export type AdminApiGuard =
-  { ok: true; session: IronSession<AdminSessionData> } | { ok: false; response: NextResponse };
+// Every page of the dashboard calls this itself. A check in the layout is not
+// enough: Next.js renders layout and page side by side, so the page's figures were
+// part of the answer although the layout sent the visitor to the login.
+export async function requireAdminPage(secret: string) {
+  const settings = await getSettings();
+  if (secret !== settings.adminSecretPath) notFound();
+  const signedIn = await getSignedIn();
+  if (!signedIn) redirect(`/${secret}/login`);
+  return { settings, ...signedIn };
+}
 
-// Shared boilerplate for every /[secret]/api/* route: wrong secret path
-// looks exactly like a route that doesn't exist (404, not 403 — this must
-// not confirm to a prober that a secret path is merely wrong-but-close),
-// unauthenticated requests get a plain 401 (there's no sensible "redirect to
-// login" for an API route), and `requireCsrf` additionally checks the
-// double-submit token for mutating requests (see verifyCsrf above).
+export type AdminApiGuard = ({ ok: true } & SignedIn) | { ok: false; response: NextResponse };
+
+// The same for /[secret]/api/*. A wrong secret looks like an address that does not
+// exist. Requests that change something also need the CSRF token.
 export async function requireAdminApi(
   secret: string,
   request?: Request,
   requireCsrf = false
 ): Promise<AdminApiGuard> {
-  const settings = await getSettings();
-  if (secret !== settings.adminSecretPath) {
-    return { ok: false, response: NextResponse.json({ error: "Not found." }, { status: 404 }) };
-  }
+  const refuse = (error: string, status: number): AdminApiGuard => ({
+    ok: false,
+    response: NextResponse.json({ error }, { status }),
+  });
 
-  const session = await getSession();
-  if (!session.isAdmin) {
-    return { ok: false, response: NextResponse.json({ error: "Unauthorized." }, { status: 401 }) };
+  if (secret !== (await getSettings()).adminSecretPath) return refuse("Not found.", 404);
+  const signedIn = await getSignedIn();
+  if (!signedIn) return refuse("Your session has ended. Please sign in again.", 401);
+  if (requireCsrf && !verifyCsrf(signedIn.session, request?.headers.get("x-csrf-token") ?? null)) {
+    return refuse("Your session has changed. Reload the page and try again.", 403);
   }
-
-  if (requireCsrf && !verifyCsrf(session, request?.headers.get("x-csrf-token") ?? null)) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "Invalid CSRF token." }, { status: 403 }),
-    };
-  }
-
-  return { ok: true, session };
+  return { ok: true, ...signedIn };
 }

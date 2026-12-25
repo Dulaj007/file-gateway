@@ -1,7 +1,9 @@
 import { DomainsForm } from "@/components/domains-form";
+import { requireAdminPage } from "@/lib/auth";
 
 export default async function DomainsPage({ params }: PageProps<"/[secret]/dashboard/domains">) {
   const { secret } = await params;
+  await requireAdminPage(secret);
 
   return (
     <div className="flex flex-col gap-6">

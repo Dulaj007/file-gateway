@@ -22,25 +22,25 @@ model Setting {
   accentColor     String @default("#6366f1") // primary accent used across the UI
 
   // --- Storage & limits ---
-  storageCapBytes     BigInt @default(32212254720) // 30 GiB
-  imageMaxBytes       BigInt @default(10485760) // 10 MiB
-  videoMaxBytes       BigInt @default(524288000) // 500 MiB
-  zipMaxBytes         BigInt @default(524288000) // 500 MiB
-  ipDailyMaxUploads   Int    @default(20)
-  ipDailyMaxBytes     BigInt @default(1073741824) // 1 GiB / day / IP
-  bandwidthLimitKBps  Int    @default(200) // per-transfer upload/download throughput cap, KB/s; 0 = unlimited
-  timerStartSeconds   Int    @default(5)
-  timerArticleSeconds Int    @default(8)
-  timerFinalSeconds   Int    @default(5)
-  defaultExpiry       String @default("7d") // 1d | 7d | 30d | never
-  articleHops         Int    @default(2) // 1 or 2
-  logRetentionDays    Int    @default(90) // addresses and log entries are erased after this
-  mainDomain          String @default("")
-  article1Domain      String @default("")
-  article2Domain      String @default("")
-  middleDomain        String @default("") // hosts the start + final gateway pages (e.g. upTimer)
+  storageCapBytes     BigInt  @default(32212254720) // 30 GiB
+  imageMaxBytes       BigInt  @default(10485760) // 10 MiB
+  videoMaxBytes       BigInt  @default(524288000) // 500 MiB
+  zipMaxBytes         BigInt  @default(524288000) // 500 MiB
+  ipDailyMaxUploads   Int     @default(20)
+  ipDailyMaxBytes     BigInt  @default(1073741824) // 1 GiB / day / IP
+  bandwidthLimitKBps  Int     @default(200) // per-transfer upload/download throughput cap, KB/s; 0 = unlimited
+  timerStartSeconds   Int     @default(5)
+  timerArticleSeconds Int     @default(8)
+  timerFinalSeconds   Int     @default(5)
+  defaultExpiry       String  @default("7d") // 1d | 7d | 30d | never
+  articleHops         Int     @default(2) // 1 or 2
+  logRetentionDays    Int     @default(90) // addresses and log entries are erased after this
+  mainDomain          String  @default("")
+  article1Domain      String  @default("")
+  article2Domain      String  @default("")
+  middleDomain        String  @default("") // hosts the start + final gateway pages (e.g. upTimer)
   displayDomain       String? // optional pretty-link domain
-  adminSecretPath     String @default("admin") // set at deploy
+  adminSecretPath     String  @default("admin") // set at deploy
 
   updatedAt DateTime @updatedAt
 }
@@ -99,10 +99,12 @@ model ArticlePage {
 }
 
 model AdminUser {
-  id           Int      @id @default(autoincrement())
-  username     String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
+  id             Int      @id @default(autoincrement())
+  username       String   @unique
+  passwordHash   String
+  // Part of every session. Raising it signs out all devices.
+  sessionVersion Int      @default(1)
+  createdAt      DateTime @default(now())
 }
 
 model AuditLog {

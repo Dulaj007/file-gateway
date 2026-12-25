@@ -1,9 +1,12 @@
+import { requireAdminPage } from "@/lib/auth";
 import { formatBytes } from "@/lib/format";
 import { getStats } from "@/lib/stats";
 
 const card = "rounded-2xl border border-border bg-card p-6";
 
-export default async function StatsPage() {
+export default async function StatsPage({ params }: PageProps<"/[secret]/dashboard/stats">) {
+  const { secret } = await params;
+  await requireAdminPage(secret);
   const stats = await getStats();
   const usedFraction =
     stats.storageCapBytes > 0 ? Math.min(1, stats.storageUsedBytes / stats.storageCapBytes) : 0;

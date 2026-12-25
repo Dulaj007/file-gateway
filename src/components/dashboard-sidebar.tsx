@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Files, Globe, LogOut, Newspaper, Settings } from "lucide-react";
+import { BarChart3, Files, Globe, KeyRound, LogOut, Newspaper, Settings } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useCsrfToken } from "@/components/csrf-provider";
 
@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { href: "articles", label: "Articles", icon: Newspaper },
   { href: "domains", label: "Domains", icon: Globe },
   { href: "stats", label: "Stats", icon: BarChart3 },
+  { href: "account", label: "Account", icon: KeyRound },
 ];
 
 export function DashboardSidebar({ secret, siteName }: { secret: string; siteName: string }) {

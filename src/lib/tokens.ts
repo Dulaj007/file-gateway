@@ -1,13 +1,8 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { z } from "zod";
+import { readSecret } from "@/lib/env";
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing required env var: ${name}`);
-  return value;
-}
-
-const secret = new TextEncoder().encode(requireEnv("TOKEN_SECRET"));
+const key = () => new TextEncoder().encode(readSecret("TOKEN_SECRET"));
 
 // Handed out when a start page opens. `at` is the server's own clock, so the
 // first timer can be checked before a session exists.
@@ -36,14 +31,14 @@ function sign(payload: JWTPayload, ttl: string | Date): Promise<string> {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(ttl)
-    .sign(secret);
+    .sign(key());
 }
 
 // Null for every kind of failure (bad signature, expired, wrong shape), so no
 // caller can tell a visitor which check it was.
 async function verify<T>(token: string, schema: z.ZodType<T>): Promise<T | null> {
   try {
-    const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"] });
+    const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
     return schema.parse(payload);
   } catch {
     return null;
